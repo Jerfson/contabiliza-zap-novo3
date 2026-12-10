@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 2,
+  "startedAt": "2026-11-27T10:04:20-03:00",
+  "lastCheckpoint": "2026-11-27T10:15:00-03:00",
+  "completedAgents": [
+    "paradigm_advisor",
+    "curator",
+    "strategist",
+    "designer",
+    "screen_translator",
+    "inspector"
+  ],
+  "pendingAgents": [],
+  "currentAgent": {
+    "agent": null,
+    "phase": null,
+    "status": "complete",
+    "topologyApproved": true,
+    "screenModeApproved": false
+  },
+  "pendingDecisions": [],
+  "artifacts": {},
+  "auto": false,
+  "engine": "antigravity",
+  "reversaVersion": "1.3.6",
+  "briefPath": "_reversa_sdd/migration/migration_brief.md",
+  "expectedLegacyArtifacts": "references/expected_legacy_artifacts.yaml"
+}

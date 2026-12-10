@@ -1,0 +1,26 @@
+Você pode criar de 2 jeitos na máquina do cliente (supondo que a pasta do sistema esteja em C:\ContabilizaZap):
+
+  Jeito 1: Pelo mouse (interface do Windows)
+
+  1. Na Área de Trabalho, clique com o botão direito → Novo → Atalho.
+  2. Em "Digite o local do item", cole:
+    "C:\ContabilizaZap\.venv\Scripts\pythonw.exe" -m app.desktop
+  (Se você instalou as dependências no Python global, sem .venv, coloque apenas pythonw.exe -m app.desktop.)
+  3. Clique em Avançar, digite o nome ContabilizaZap e clique em Concluir.
+  4. Clique com o botão direito no atalho criado → Propriedades:
+      • Em "Iniciar em:", coloque: C:\ContabilizaZap
+      • (Opcional) Clique em Alterar Ícone... e selecione C:\ContabilizaZap\public\favicon.ico.
+      • Clique em OK.
+
+  ──────
+  Jeito 2: Automático via PowerShell (1 comando)
+
+  Abra o PowerShell no PC do cliente e execute:
+
+    $ws = New-Object -ComObject WScript.Shell
+    $s = $ws.CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\ContabilizaZap.lnk")
+    $s.TargetPath = "C:\ContabilizaZap\.venv\Scripts\pythonw.exe"
+    $s.Arguments = "-m app.desktop"
+    $s.WorkingDirectory = "C:\ContabilizaZap"
+    $s.IconLocation = "C:\ContabilizaZap\public\favicon.ico,0"
+    $s.Save()

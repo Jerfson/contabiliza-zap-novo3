@@ -1,0 +1,28 @@
+﻿diff --git a/tests_py/test_packaging.py b/tests_py/test_packaging.py
+index ff3de11..67005e6 100644
+--- a/tests_py/test_packaging.py
++++ b/tests_py/test_packaging.py
+@@ -7,3 +7,23 @@ def test_build_desktop_script_avoids_webview_plugin_conflict_and_checks_exit_cod
+     script = Path("app/packaging/build_desktop.ps1").read_text(encoding="utf-8")
+     assert "--include-package=webview" not in script
+     assert "$LASTEXITCODE" in script
++
++
++def test_instalar_bat_ignores_third_party_venvs_and_validates_python_execution() -> None:
++    script = Path("scripts/instalar.bat").read_text(encoding="utf-8")
++    assert "\\venv\\" in script
++    assert "\\.venv\\" in script
++    assert "WindowsApps" in script
++    assert '-c "import sys, venv"' in script
++
++
++def test_instalar_bat_checks_official_python_fallback_paths() -> None:
++    script = Path("scripts/instalar.bat").read_text(encoding="utf-8")
++    for version in ("Python311", "Python312", "Python313"):
++        assert rf"%LocalAppData%\Programs\Python\{version}\python.exe" in script
++
++
++def test_instalar_bat_uses_python_module_pip_instead_of_pip_exe() -> None:
++    script = Path("scripts/instalar.bat").read_text(encoding="utf-8")
++    assert "pip.exe" not in script
++    assert '"%ROOT%\\.venv\\Scripts\\python.exe" -m pip install -r "%ROOT%\\requirements.txt"' in script

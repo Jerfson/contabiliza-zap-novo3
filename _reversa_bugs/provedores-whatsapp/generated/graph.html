@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Reversa Bugs: provedores-whatsapp</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; padding: 2rem; }
+    h1 { margin-top: 0; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.25rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.65rem; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-size: 0.85rem; text-transform: uppercase; }
+    .badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: #065f46; color: #a7f3d0; }
+    a { color: #38bdf8; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <h1>Reversa Bugs: provedores-whatsapp</h1>
+  <div class="card">
+    <strong>Total:</strong> 2 | <strong>Abertos:</strong> 0 | <strong>Encerrados (DONE):</strong> 2
+  </div>
+  <div class="card">
+    <h2>Bugs do contexto</h2>
+    <table>
+      <thead>
+        <tr><th>#</th><th>ID</th><th>Título</th><th>Status</th><th>Severidade</th><th>Prioridade</th><th>Spec</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td><a href="../bugs/BUG-20261130-EV50-evolution-prisma-db-push/bug.md">BUG-20261130-EV50</a></td>
+          <td>Evolution API local retorna HTTP 500 por ausência de schema Prisma no PostgreSQL portátil</td>
+          <td><span class="badge">resolved (DONE)</span></td>
+          <td>high</td>
+          <td>P1</td>
+          <td><a href="../../../_reversa_sdd/addenda/bug-BUG-20261130-EV50-v001.md">addendum v001 (spec-gap)</a></td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td><a href="../bugs/BUG-20261130-EV40-evolution-save-data-instance/bug.md">BUG-20261130-EV40</a></td>
+          <td>Criação de instância na Evolution API local falha com HTTP 400 por falta de DATABASE_SAVE_DATA_INSTANCE=true</td>
+          <td><span class="badge">resolved (DONE)</span></td>
+          <td>high</td>
+          <td>P1</td>
+          <td><a href="../../../_reversa_sdd/addenda/bug-BUG-20261130-EV40-v001.md">addendum v001 (spec-gap)</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

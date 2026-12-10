@@ -1,0 +1,12 @@
+﻿diff --git a/app/packaging/generate_license.py b/app/packaging/generate_license.py
+index 7f01961..c785cf4 100644
+--- a/app/packaging/generate_license.py
++++ b/app/packaging/generate_license.py
+@@ -25,6 +25,7 @@ def cmd_keygen(out_path: Path) -> None:
+         format=serialization.PublicFormat.Raw,
+     )
+     pub_b64 = base64.b64encode(pub_raw).decode("ascii")
++    out_path.parent.mkdir(parents=True, exist_ok=True)
+     out_path.write_bytes(priv_pem)
+     print(f"Chave privada salva em: {out_path}")
+     print("GUARDE ESTE ARQUIVO EM LOCAL SEGURO E NUNCA ENVIE AO CLIENTE.")

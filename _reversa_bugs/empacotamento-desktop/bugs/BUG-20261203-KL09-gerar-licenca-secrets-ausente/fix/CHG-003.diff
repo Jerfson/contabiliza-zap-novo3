@@ -1,0 +1,23 @@
+﻿diff --git a/scripts/gerar_licenca.ps1 b/scripts/gerar_licenca.ps1
+index d192e0f..fa5460b 100644
+--- a/scripts/gerar_licenca.ps1
++++ b/scripts/gerar_licenca.ps1
+@@ -17,8 +17,16 @@ try {
+     $KeyPath = Join-Path $Root "secrets\private_license_key.pem"
+     if (-not (Test-Path $KeyPath)) {
+         Write-Host "Chave privada nao encontrada em: $KeyPath" -ForegroundColor Red
+-        Write-Host "Gere o par de chaves primeiro com: $Python -m app.packaging.generate_license keygen"
+-        exit 1
++        $Gerar = (Read-Host "Deseja gerar um novo par de chaves agora? [S/N]").Trim()
++        if ($Gerar -match '^[Ss]$') {
++            & $Python -m app.packaging.generate_license keygen --out $KeyPath
++            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
++            Write-Host ""
++            Write-Host "IMPORTANTE: se esta for uma chave nova, atualize DEFAULT_PUBLIC_KEY_B64 em app/services/licensing.py antes de distribuir." -ForegroundColor Yellow
++        } else {
++            Write-Host "Copie seu private_license_key.pem para $KeyPath ou gere com: $Python -m app.packaging.generate_license keygen"
++            exit 1
++        }
+     }
+ 
+     if (-not $Hwid) {

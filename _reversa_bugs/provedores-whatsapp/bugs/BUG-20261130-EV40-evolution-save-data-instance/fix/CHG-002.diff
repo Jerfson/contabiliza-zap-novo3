@@ -1,0 +1,14 @@
+--- a/app/services/runtime_manager.py
++++ b/app/services/runtime_manager.py
+@@ -295,6 +295,11 @@ class LocalRuntimeManager:
+                 "PORT": str(evo_port),
+                 "DATABASE_PROVIDER": "postgresql",
+                 "DATABASE_CONNECTION_URI": db_uri,
++                "DATABASE_SAVE_DATA_INSTANCE": "true",
++                "DATABASE_SAVE_DATA_NEW_MESSAGE": "true",
++                "DATABASE_SAVE_MESSAGE_UPDATE": "true",
++                "DATABASE_SAVE_DATA_CONTACTS": "true",
++                "DATABASE_SAVE_DATA_CHATS": "true",
+                 "AUTHENTICATION_API_KEY": creds["evolution_api_key"],
+                 "CACHE_REDIS_ENABLED": "false",
+                 "CACHE_LOCAL_ENABLED": "true",

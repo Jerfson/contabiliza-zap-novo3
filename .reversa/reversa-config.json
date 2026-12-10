@@ -1,0 +1,22 @@
+    {
+      "version": 1,
+      "allowLegacyEdits": true,
+      "allowedPaths": [
+        ".gitignore",
+        "package.json",
+        "README.md",
+        "src/**",
+        "public/**",
+        "tests/**",
+        "data/**",
+        "pyproject.toml",
+        "requirements.txt",
+        "app/**",
+        "tests_py/**",
+        "secrets/**",
+        "docs/**",
+        "scripts/**",
+        "install.doc",
+        "private_license_key.pem"
+      ]
+    }

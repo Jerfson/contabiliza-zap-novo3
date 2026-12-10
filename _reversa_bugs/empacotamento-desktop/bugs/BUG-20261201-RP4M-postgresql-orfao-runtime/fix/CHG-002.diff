@@ -1,0 +1,14 @@
+--- a/app/desktop.py
++++ b/app/desktop.py
+@@ -259,8 +259,7 @@
+     finally:
+         ipc_server.close()
+-        if state["quitting"]:
+-            if server is not None:
+-                server.should_exit = True
+-            if runtime_mgr is not None:
+-                runtime_mgr.stop()
++        if server is not None:
++            server.should_exit = True
++        if runtime_mgr is not None:
++            runtime_mgr.stop()

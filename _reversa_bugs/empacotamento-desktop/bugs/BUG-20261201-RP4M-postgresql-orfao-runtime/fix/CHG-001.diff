@@ -1,0 +1,27 @@
+--- a/app/services/runtime_manager.py
++++ b/app/services/runtime_manager.py
+@@ -217,8 +217,22 @@
+     def _start_postgres(self, pg_password: str) -> int:
+         self._ensure_postgres_initialized(pg_password)
+-        pg_port = find_available_port(DEFAULT_PG_PORT)
+         pg_ctl_exe = self.pgsql_bin / "pg_ctl.exe"
+         pg_log = self.state_dir / "pgsql.log"
+ 
++        status_proc = subprocess.run(
++            [str(pg_ctl_exe), "-D", str(self.pg_data_dir), "status"],
++            creationflags=self._creation_flags(),
++            stdout=subprocess.DEVNULL,
++            stderr=subprocess.DEVNULL,
++        )
++        if status_proc.returncode == 0:
++            logger.warning("Instância órfã do PostgreSQL detectada em %s; encerrando antes de reiniciar.", self.pg_data_dir)
++            subprocess.run(
++                [str(pg_ctl_exe), "-D", str(self.pg_data_dir), "stop", "-m", "fast"],
++                creationflags=self._creation_flags(),
++                stdout=subprocess.DEVNULL,
++                stderr=subprocess.DEVNULL,
++            )
++
++        pg_port = find_available_port(DEFAULT_PG_PORT)
++
+         subprocess.run(

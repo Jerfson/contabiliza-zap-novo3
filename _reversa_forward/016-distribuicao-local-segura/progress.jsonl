@@ -1,0 +1,15 @@
+{"ts":"2026-11-30T15:57:30-03:00","action":"T001","status":"done","files":[".gitignore"]}
+{"ts":"2026-11-30T15:57:30-03:00","action":"T002","status":"done","files":["requirements.txt"]}
+{"ts":"2026-11-30T15:57:30-03:00","action":"T003","status":"done","files":["app/core/db.py"]}
+{"ts":"2026-11-30T15:58:10-03:00","action":"T004","status":"done","files":["app/services/crypto.py"]}
+{"ts":"2026-11-30T15:58:10-03:00","action":"T005","status":"done","files":["app/services/licensing.py"]}
+{"ts":"2026-11-30T15:59:00-03:00","action":"T006","status":"done","files":["app/services/runtime_manager.py"]}
+{"ts":"2026-11-30T15:59:30-03:00","action":"T007","status":"done","files":["app/services/settings.py"]}
+{"ts":"2026-11-30T15:59:30-03:00","action":"T008","status":"done","files":["app/routers/licensing.py","app/core/deps.py","app/main.py"]}
+{"ts":"2026-11-30T15:59:35-03:00","action":"T009","status":"done","files":["public/index.html","public/app.js"]}
+{"ts":"2026-11-30T15:59:35-03:00","action":"T010","status":"done","files":["app/desktop.py"]}
+{"ts":"2026-11-30T16:00:05-03:00","action":"T011","status":"done","files":["tests_py/test_crypto_and_paths.py"]}
+{"ts":"2026-11-30T16:00:05-03:00","action":"T012","status":"done","files":["tests_py/test_licensing.py"]}
+{"ts":"2026-11-30T16:00:05-03:00","action":"T013","status":"done","files":["tests_py/test_runtime_manager.py"]}
+{"ts":"2026-11-30T16:00:15-03:00","action":"T014","status":"done","files":["app/packaging/__init__.py","app/packaging/generate_license.py"]}
+{"ts":"2026-11-30T16:00:15-03:00","action":"T015","status":"done","files":["app/packaging/prepare_runtime.ps1","app/packaging/build_desktop.ps1","app/packaging/contabilizazap.iss"]}

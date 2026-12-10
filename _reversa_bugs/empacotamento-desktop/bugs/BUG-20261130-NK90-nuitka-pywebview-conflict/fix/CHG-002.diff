@@ -1,0 +1,17 @@
+--- a/app/packaging/build_desktop.ps1
++++ b/app/packaging/build_desktop.ps1
+@@ -14,10 +14,13 @@ python -m nuitka `
+   --include-package=app `
+   --include-package=uvicorn `
+   --include-package=fastapi `
+-  --include-package=webview `
+   --include-package=pystray `
+   --output-dir="$DistDir" `
+   app/desktop.py
++if ($LASTEXITCODE -ne 0) {
++    Pop-Location
++    exit $LASTEXITCODE
++}
+ 
+ Write-Host "Copiando arquivos estáticos (public/)..."
+ Copy-Item -Path (Join-Path $Root "public") -Destination (Join-Path $OutAppDir "public") -Recurse -Force

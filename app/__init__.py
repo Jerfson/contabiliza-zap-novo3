@@ -1,0 +1,1 @@
+"""ContabilizaZap FastAPI application package."""

@@ -1,0 +1,30 @@
+# Vocabulário controlado de áreas, módulos e features do projeto
+areas:
+  - provedores-whatsapp
+  - configuracoes
+  - autenticacao
+  - clientes
+  - disparador
+  - templates
+  - email-smtp
+  - certificado-a1
+  - importacao-csv
+  - empacotamento-desktop
+
+modules:
+  - runtime-local
+  - provider
+  - settings
+  - desktop
+  - db
+  - auth
+  - scheduler
+  - packaging
+
+features:
+  - evolution-api-qrcode
+  - whatsapp-local
+  - whatsapp-evolution
+  - licenciamento
+  - envio-lote
+  - build-nuitka

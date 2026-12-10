@@ -1,0 +1,28 @@
+--- a/tests_py/test_runtime_manager.py
++++ b/tests_py/test_runtime_manager.py
+@@ -80,6 +80,7 @@ def test_runtime_manager_start_runs_prisma_db_push_before_evolution(tmp_path: Pa
+ 
+     mgr = LocalRuntimeManager(runtime_dir=rt, state_dir=tmp_path / "st")
+     events: list[tuple[str, list[str]]] = []
++    popen_envs: list[dict[str, str]] = []
+ 
+     monkeypatch.setattr(mgr, "_start_postgres", lambda _pw: 55432)
+     monkeypatch.setattr("app.services.runtime_manager.find_available_port", lambda p, host="127.0.0.1": p)
+@@ -90,7 +91,11 @@ def test_runtime_manager_start_runs_prisma_db_push_before_evolution(tmp_path: Pa
+     )
+     monkeypatch.setattr(
+         "subprocess.Popen",
+-        lambda cmd, **kwargs: events.append(("popen", [str(c) for c in cmd])) or MagicMock(),
++        lambda cmd, **kwargs: (
++            events.append(("popen", [str(c) for c in cmd])),
++            popen_envs.append(kwargs.get("env") or {}),
++        )
++        and MagicMock(),
+     )
+ 
+     result = mgr.start(db)
+@@ -99,3 +104,4 @@ def test_runtime_manager_start_runs_prisma_db_push_before_evolution(tmp_path: Pa
+     assert "db" in events[0][1] and "push" in events[0][1]
+     assert events[1][0] == "popen"
+     assert events[1][1][1] == "dist/main.js"
++    assert popen_envs[0].get("DATABASE_SAVE_DATA_INSTANCE") == "true"

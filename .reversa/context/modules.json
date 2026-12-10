@@ -1,0 +1,216 @@
+{
+  "generated_at": "2026-11-27T09:43:30-03:00",
+  "modules": [
+    {
+      "name": "server",
+      "path": "src/server.js",
+      "purpose": "Servidor HTTP nativo, roteamento /api/*, guarda de sessão, arquivos estáticos e agendador horário",
+      "primary_files": ["src/server.js"],
+      "functions": [
+        { "name": "createAppServer", "file": "src/server.js", "params": ["db", "provider", "emailProvider"], "returns": "{ server, db, provider }", "confidence": "confirmed" }
+      ],
+      "entities": [],
+      "business_rules": [
+        { "description": "Todas as rotas /api/* exceto /api/auth/{status,setup,login,logout} exigem cookie balcao_session válido", "location": "src/server.js:146-148", "confidence": "confirmed" }
+      ],
+      "dependencies": ["db", "auth", "clients", "templates", "dispatcher", "provider", "smtp", "settings", "csv-import", "certificate"],
+      "algorithms": ["Agendador periódico a cada 60 minutos para regras e alertas de certificado"],
+      "complexity": "medium"
+    },
+    {
+      "name": "db",
+      "path": "src/db.js",
+      "purpose": "Inicialização SQLite, DDL, migração idempotente e seed de templates",
+      "primary_files": ["src/db.js"],
+      "functions": [
+        { "name": "openDatabase", "file": "src/db.js", "params": ["dbPath"], "returns": "DatabaseSync", "confidence": "confirmed" },
+        { "name": "ensureClientCertificateColumns", "file": "src/db.js", "params": ["db"], "returns": "void", "confidence": "confirmed" },
+        { "name": "seedDefaultTemplates", "file": "src/db.js", "params": ["db"], "returns": "void", "confidence": "confirmed" },
+        { "name": "ensureRenewalTemplate", "file": "src/db.js", "params": ["db"], "returns": "void", "confidence": "confirmed" }
+      ],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "low"
+    },
+    {
+      "name": "auth",
+      "path": "src/services/auth.js",
+      "purpose": "Autenticação administrativa única com scrypt, sessões em SQLite e rate limiting",
+      "primary_files": ["src/services/auth.js"],
+      "functions": [
+        { "name": "setupInitialUser", "file": "src/services/auth.js", "params": ["db", "{ username, password }"], "returns": "SessionResult", "confidence": "confirmed" },
+        { "name": "login", "file": "src/services/auth.js", "params": ["db", "{ username, password, clientKey }"], "returns": "SessionResult", "confidence": "confirmed" },
+        { "name": "getSession", "file": "src/services/auth.js", "params": ["db", "token"], "returns": "Session | null", "confidence": "confirmed" },
+        { "name": "changePassword", "file": "src/services/auth.js", "params": ["db", "userId", "{ currentPassword, newPassword }"], "returns": "{ ok: boolean }", "confidence": "confirmed" }
+      ],
+      "entities": [
+        { "name": "AuthUser", "fields": [{ "name": "id", "type": "INTEGER", "required": true }, { "name": "username", "type": "TEXT", "required": true }, { "name": "password_hash", "type": "TEXT", "required": true }], "confidence": "confirmed" },
+        { "name": "AuthSession", "fields": [{ "name": "token", "type": "TEXT", "required": true }, { "name": "user_id", "type": "INTEGER", "required": true }, { "name": "expires_at", "type": "TEXT", "required": true }], "confidence": "confirmed" }
+      ],
+      "business_rules": [
+        { "description": "Usuário >= 3 caracteres e senha >= 8 caracteres", "location": "src/services/auth.js:78-83", "confidence": "confirmed" },
+        { "description": "Rate limit de 5 tentativas inválidas em 15 minutos retorna HTTP 429", "location": "src/services/auth.js:103-124", "confidence": "confirmed" }
+      ],
+      "dependencies": ["clients"],
+      "algorithms": ["scryptSync com salt de 16 bytes + timingSafeEqual"],
+      "complexity": "medium"
+    },
+    {
+      "name": "clients",
+      "path": "src/services/clients.js",
+      "purpose": "Gestão de clientes, normalização de WhatsApp e inativação segura",
+      "primary_files": ["src/services/clients.js"],
+      "functions": [
+        { "name": "normalizeWhatsapp", "file": "src/services/clients.js", "params": ["raw"], "returns": "string", "confidence": "confirmed" },
+        { "name": "createClient", "file": "src/services/clients.js", "params": ["db", "payload"], "returns": "Client", "confidence": "confirmed" },
+        { "name": "updateClient", "file": "src/services/clients.js", "params": ["db", "id", "payload"], "returns": "Client", "confidence": "confirmed" },
+        { "name": "deleteOrDeactivateClient", "file": "src/services/clients.js", "params": ["db", "id"], "returns": "{ action, client|id }", "confidence": "confirmed" }
+      ],
+      "entities": [
+        { "name": "Client", "fields": [{ "name": "id", "type": "INTEGER", "required": true }, { "name": "name", "type": "TEXT", "required": true }, { "name": "whatsapp", "type": "TEXT", "required": true }, { "name": "cert_valid_until", "type": "TEXT", "required": false }, { "name": "tags", "type": "string[]", "required": false }, { "name": "active", "type": "boolean", "required": true }], "confidence": "confirmed" }
+      ],
+      "business_rules": [
+        { "description": "WhatsApp com 10 ou 11 dígitos recebe DDI 55 automaticamente", "location": "src/services/clients.js:18-20", "confidence": "confirmed" },
+        { "description": "Cliente com logs em dispatch_logs é inativado ao invés de excluído", "location": "src/services/clients.js:146-150", "confidence": "confirmed" }
+      ],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "low"
+    },
+    {
+      "name": "csv-import",
+      "path": "src/services/csv-import.js",
+      "purpose": "Preview e commit transacional de importação em lote de clientes via CSV",
+      "primary_files": ["src/services/csv-import.js"],
+      "functions": [
+        { "name": "previewClientsCsv", "file": "src/services/csv-import.js", "params": ["db", "csvText"], "returns": "CsvPreviewResult", "confidence": "confirmed" },
+        { "name": "commitClientsCsv", "file": "src/services/csv-import.js", "params": ["db", "csvText"], "returns": "CsvCommitResult", "confidence": "confirmed" }
+      ],
+      "entities": [],
+      "business_rules": [
+        { "description": "Limite máximo de 2 MB e 2000 linhas por arquivo CSV", "location": "src/services/csv-import.js:3-4", "confidence": "confirmed" }
+      ],
+      "dependencies": ["clients"],
+      "algorithms": ["Detecção automática de delimitador (; ou ,) e normalização NFD de cabeçalhos"],
+      "complexity": "medium"
+    },
+    {
+      "name": "certificate",
+      "path": "src/services/certificate.js",
+      "purpose": "Extração em memória de metadados de Certificado Digital A1 (.pfx/.p12)",
+      "primary_files": ["src/services/certificate.js"],
+      "functions": [
+        { "name": "parseA1Certificate", "file": "src/services/certificate.js", "params": ["fileBase64", "password"], "returns": "CertificateInfo", "confidence": "confirmed" }
+      ],
+      "entities": [],
+      "business_rules": [
+        { "description": "Arquivo limitado a 1 MB e senha nunca persistida", "location": "src/services/certificate.js:4,45", "confidence": "confirmed" }
+      ],
+      "dependencies": ["clients", "node-forge"],
+      "algorithms": ["Parsing PKCS#12, seleção de certificado folha e extração ICP-Brasil CN:documento"],
+      "complexity": "medium"
+    },
+    {
+      "name": "templates",
+      "path": "src/services/templates.js",
+      "purpose": "CRUD de templates e interpolação determinística de variáveis",
+      "primary_files": ["src/services/templates.js"],
+      "functions": [
+        { "name": "renderTemplate", "file": "src/services/templates.js", "params": ["body", "vars"], "returns": "{ text, unknownVars }", "confidence": "confirmed" },
+        { "name": "createTemplate", "file": "src/services/templates.js", "params": ["db", "payload"], "returns": "Template", "confidence": "confirmed" },
+        { "name": "deleteTemplate", "file": "src/services/templates.js", "params": ["db", "id"], "returns": "{ deleted, id }", "confidence": "confirmed" }
+      ],
+      "entities": [
+        { "name": "Template", "fields": [{ "name": "id", "type": "INTEGER", "required": true }, { "name": "title", "type": "TEXT", "required": true }, { "name": "category", "type": "TEXT", "required": true }, { "name": "body", "type": "TEXT", "required": true }], "confidence": "confirmed" }
+      ],
+      "business_rules": [
+        { "description": "Template vinculado a regra automática não pode ser excluído (HTTP 409)", "location": "src/services/templates.js:98-101", "confidence": "confirmed" }
+      ],
+      "dependencies": ["clients"],
+      "algorithms": [],
+      "complexity": "low"
+    },
+    {
+      "name": "dispatcher",
+      "path": "src/services/dispatcher.js",
+      "purpose": "Motor de regras mensais, disparos avulsos, alertas de Certificado A1 e dashboard",
+      "primary_files": ["src/services/dispatcher.js"],
+      "functions": [
+        { "name": "processRulesForDate", "file": "src/services/dispatcher.js", "params": ["db", "provider", "options", "emailProvider"], "returns": "DispatchSummary", "confidence": "confirmed" },
+        { "name": "sendAdHoc", "file": "src/services/dispatcher.js", "params": ["db", "provider", "payload", "emailProvider"], "returns": "DispatchSummary", "confidence": "confirmed" },
+        { "name": "getExpiringCertificates", "file": "src/services/dispatcher.js", "params": ["db", "{ days, referenceDate }"], "returns": "CertAlert[]", "confidence": "confirmed" },
+        { "name": "processCertificateAlerts", "file": "src/services/dispatcher.js", "params": ["db", "provider", "options", "emailProvider"], "returns": "CertAlertSummary", "confidence": "confirmed" }
+      ],
+      "entities": [
+        { "name": "ReminderRule", "fields": [{ "name": "id", "type": "INTEGER", "required": true }, { "name": "template_id", "type": "INTEGER", "required": true }, { "name": "day_of_month", "type": "INTEGER", "required": true }], "confidence": "confirmed" },
+        { "name": "DispatchLog", "fields": [{ "name": "id", "type": "INTEGER", "required": true }, { "name": "client_id", "type": "INTEGER", "required": true }, { "name": "competence", "type": "TEXT", "required": true }, { "name": "status", "type": "TEXT", "required": true }], "confidence": "confirmed" }
+      ],
+      "business_rules": [
+        { "description": "Idempotência por (rule_id, client_id, competence, status='enviado')", "location": "src/services/dispatcher.js:140-162", "confidence": "confirmed" },
+        { "description": "Idempotência de alertas A1 por (client_id, cert_valid_until, milestone)", "location": "src/services/dispatcher.js:582-615", "confidence": "confirmed" }
+      ],
+      "dependencies": ["clients", "templates", "provider", "settings"],
+      "algorithms": ["Cálculo de dias restantes e classificação de urgência (vencido, critico, atencao)"],
+      "complexity": "high"
+    },
+    {
+      "name": "provider",
+      "path": "src/services/provider.js",
+      "purpose": "Provedores de envio WhatsApp (Local wa.me e Evolution API v2)",
+      "primary_files": ["src/services/provider.js"],
+      "functions": [
+        { "name": "resolveActiveProvider", "file": "src/services/provider.js", "params": ["db", "fetchImpl"], "returns": "Provider", "confidence": "confirmed" }
+      ],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": ["settings"],
+      "algorithms": [],
+      "complexity": "low"
+    },
+    {
+      "name": "smtp",
+      "path": "src/services/smtp.js",
+      "purpose": "Cliente SMTP nativo com suporte a STARTTLS, TLS e envio simultâneo",
+      "primary_files": ["src/services/smtp.js"],
+      "functions": [
+        { "name": "resolveActiveEmailProvider", "file": "src/services/smtp.js", "params": ["db"], "returns": "SmtpEmailProvider | null", "confidence": "confirmed" }
+      ],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": ["settings"],
+      "algorithms": ["Máquina de leitura de respostas SMTP multi-linha e AUTH LOGIN"],
+      "complexity": "medium"
+    },
+    {
+      "name": "settings",
+      "path": "src/services/settings.js",
+      "purpose": "Configurações persistidas em app_settings com mascaramento de segredos",
+      "primary_files": ["src/services/settings.js"],
+      "functions": [
+        { "name": "getPublicSettings", "file": "src/services/settings.js", "params": ["db"], "returns": "PublicSettings", "confidence": "confirmed" },
+        { "name": "updateSettings", "file": "src/services/settings.js", "params": ["db", "payload"], "returns": "PublicSettings", "confidence": "confirmed" }
+      ],
+      "entities": [],
+      "business_rules": [
+        { "description": "Segredos omitidos ou vazios no PUT preservam o valor já salvo no banco", "location": "src/services/settings.js:88-105", "confidence": "confirmed" }
+      ],
+      "dependencies": ["clients"],
+      "algorithms": [],
+      "complexity": "low"
+    },
+    {
+      "name": "frontend",
+      "path": "public/",
+      "purpose": "Interface web SPA em HTML/CSS/JS vanilla para operação do escritório",
+      "primary_files": ["public/index.html", "public/app.js", "public/styles.css"],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": ["server"],
+      "algorithms": [],
+      "complexity": "medium"
+    }
+  ]
+}

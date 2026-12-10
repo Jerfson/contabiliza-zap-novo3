@@ -1,0 +1,43 @@
+--- a/app/services/runtime_manager.py
++++ b/app/services/runtime_manager.py
+@@ -24,6 +24,7 @@
+ DEFAULT_PG_PORT = 5432
+ DEFAULT_EVO_PORT = 8080
+ HEALTHCHECK_TIMEOUT_SECONDS = 30.0
++DEFAULT_WA_WEB_VERSION = "2.3000.1043857760"
+ 
+ 
+ def resolve_runtime_dir() -> Path:
+@@ -283,6 +284,23 @@
+             stderr=subprocess.DEVNULL,
+         )
+ 
++    def _resolve_wa_web_version(self) -> str:
++        """Resolve the latest WhatsApp Web version for Baileys, falling back to a known working version."""
++        override = os.environ.get("CONTABILIZAZAP_WA_VERSION", "").strip()
++        if override:
++            return override
++        try:
++            resp = httpx.get(
++                "https://raw.githubusercontent.com/WhiskeySockets/Baileys/master/src/Defaults/baileys-version.json",
++                timeout=3.0,
++            )
++            if resp.status_code == 200:
++                ver = resp.json().get("version")
++                if isinstance(ver, list) and len(ver) == 3:
++                    return ".".join(str(part) for part in ver)
++        except Exception:
++            pass
++        return DEFAULT_WA_WEB_VERSION
++
+     def start(self, db: sqlite3.Connection) -> dict[str, Any]:
+         """Start local PostgreSQL + Evolution API v2 if bundled runtime exists."""
+         if not self.has_local_runtime():
+@@ -325,6 +343,7 @@
+                 "CACHE_LOCAL_ENABLED": "true",
+                 "STORE_MESSAGES": "true",
+                 "STORE_CONTACTS": "true",
++                "CONFIG_SESSION_PHONE_VERSION": self._resolve_wa_web_version(),
+                 "LOG_LEVEL": "ERROR",
+             }
+         )

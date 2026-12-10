@@ -1,0 +1,65 @@
+{
+  "generated_at": "2026-11-27T09:39:30-03:00",
+  "project_root": "C:\\Users\\jerfs\\OneDrive\\Área de Trabalho\\balcão",
+  "languages": [
+    { "name": "JavaScript", "extensions": [".js"], "file_count": 19 },
+    { "name": "JSON", "extensions": [".json"], "file_count": 2 },
+    { "name": "Markdown", "extensions": [".md"], "file_count": 2 },
+    { "name": "HTML", "extensions": [".html"], "file_count": 1 },
+    { "name": "CSS", "extensions": [".css"], "file_count": 1 },
+    { "name": "CSV", "extensions": [".csv"], "file_count": 1 },
+    { "name": "SQLite", "extensions": [".sqlite"], "file_count": 1 }
+  ],
+  "primary_language": "JavaScript",
+  "frameworks": [
+    { "name": "Node.js (nativo: http, sqlite, crypto, net, tls)", "version": "ESM", "source": "package.json" },
+    { "name": "node-forge", "version": "^1.4.4", "source": "package.json" }
+  ],
+  "package_manager": "npm",
+  "entry_points": [
+    { "path": "src/server.js", "type": "server_entry" },
+    { "path": "src/db.js", "type": "database_entry" },
+    { "path": "public/index.html", "type": "frontend_entry" }
+  ],
+  "config_files": [
+    "package.json",
+    "package-lock.json"
+  ],
+  "database_hints": [
+    { "path": "src/db.js", "type": "sqlite_ddl_and_seed" },
+    { "path": "data/balcao.sqlite", "type": "sqlite_database_file" }
+  ],
+  "test_framework": "node:test",
+  "test_file_count": 7,
+  "modules": [
+    "server",
+    "db",
+    "auth",
+    "clients",
+    "templates",
+    "dispatcher",
+    "provider",
+    "smtp",
+    "settings",
+    "csv-import",
+    "certificate",
+    "frontend"
+  ],
+  "total_files": 27,
+  "organization_suggestion": {
+    "granularity": "feature",
+    "rationale": "Os serviços estão organizados em arquivos planos por capacidade funcional dentro de src/services/ sem subpastas de domínio nem roteador dedicado.",
+    "signals": [],
+    "features": [
+      "auth",
+      "clients",
+      "templates",
+      "dispatcher",
+      "provider",
+      "smtp",
+      "settings",
+      "csv-import",
+      "certificate"
+    ]
+  }
+}

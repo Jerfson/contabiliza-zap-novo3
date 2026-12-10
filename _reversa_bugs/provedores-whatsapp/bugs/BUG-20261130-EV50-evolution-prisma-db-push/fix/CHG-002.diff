@@ -1,0 +1,43 @@
+--- a/app/services/runtime_manager.py
++++ b/app/services/runtime_manager.py
+@@ -242,6 +242,29 @@ class LocalRuntimeManager:
+         self.pg_port = pg_port
+         return pg_port
+ 
++    def _ensure_evolution_schema(self, env: dict[str, str]) -> None:
++        """Apply Evolution API Prisma schema to local PostgreSQL when Prisma CLI is bundled."""
++        prisma_cli = self.evo_dir / "node_modules" / "prisma" / "build" / "index.js"
++        schema_path = self.evo_dir / "prisma" / "postgresql-schema.prisma"
++        if not prisma_cli.is_file() or not schema_path.is_file():
++            return
++
++        subprocess.run(
++            [
++                str(self.node_exe),
++                str(prisma_cli),
++                "db",
++                "push",
++                "--schema",
++                str(schema_path),
++                "--skip-generate",
++            ],
++            cwd=str(self.evo_dir),
++            env=env,
++            check=True,
++            creationflags=self._creation_flags(),
++            stdout=subprocess.DEVNULL,
++            stderr=subprocess.DEVNULL,
++        )
++
+     def start(self, db: sqlite3.Connection) -> dict[str, Any]:
+         """Start local PostgreSQL + Evolution API v2 if bundled runtime exists."""
+         if not self.has_local_runtime():
+@@ -283,6 +306,8 @@ class LocalRuntimeManager:
+             }
+         )
+ 
++        self._ensure_evolution_schema(env)
++
+         evo_log_path = self.state_dir / "evolution.log"
+         evo_log = open(evo_log_path, "a", encoding="utf-8")
+         try:

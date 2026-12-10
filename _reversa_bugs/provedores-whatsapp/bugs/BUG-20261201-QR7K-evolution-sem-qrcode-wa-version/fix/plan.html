@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Plano de Correção: BUG-20261201-QR7K (#5)</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #e2e8f0; --muted: #94a3b8; --accent: #10b981; --warn: #f59e0b; --border: #334155; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 24px; line-height: 1.5; }
+    .container { max-width: 980px; margin: 0 auto; display: grid; gap: 18px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+    h1, h2 { margin: 0 0 10px; }
+    h1 { font-size: 1.35rem; color: #f8fafc; }
+    h2 { font-size: 1.05rem; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.88rem; color: var(--muted); }
+    .badge { background: #0f172a; border: 1px solid var(--border); padding: 3px 9px; border-radius: 999px; color: var(--text); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    a { color: #38bdf8; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { background: #0f172a; padding: 2px 6px; border-radius: 4px; font-size: 0.86rem; }
+    .graph { display: flex; align-items: center; justify-content: center; gap: 24px; padding: 16px; background: #0b1220; border-radius: 8px; flex-wrap: wrap; }
+    .node { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; background: var(--card); }
+    .node.center { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25); }
+    .edge { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Plano de Correção: #5 BUG-20261201-QR7K</h1>
+      <div class="meta">
+        <span class="badge">Contexto: provedores-whatsapp</span>
+        <span class="badge">Data: 2026-12-01</span>
+        <span class="badge">Severidade: high</span>
+        <span class="badge">Prioridade: P1</span>
+        <span class="badge">Risco: baixa</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>1. Defeito e Causa Raiz (estado: confirmed)</h2>
+      <p>Ao clicar em <code>Conectar WhatsApp (QR Code)</code>, a Evolution API v2.2.3 empacotada retorna <code>{"count": 0}</code> sem gerar QR Code.</p>
+      <p><strong>Causa raiz confirmada:</strong> O arquivo <code>runtime/evolution-api/node_modules/baileys/lib/Defaults/baileys-version.json</code> contém a versão antiga <code>[2, 3000, 1019707846]</code>, enquanto <code>fetchLatestBaileysVersion()</code> retorna <code>[2, 3000, 1043857760]</code>. Como <code>LocalRuntimeManager.start()</code> não define <code>CONFIG_SESSION_PHONE_VERSION</code>, o WhatsApp Web rejeita o handshake antes de gerar o QR Code.</p>
+    </div>
+
+    <div class="card">
+      <h2>2. Estratégia Escolhida</h2>
+      <p><strong>Correção direta:</strong> Adicionar em <code>LocalRuntimeManager</code> um resolvedor da versão atual do WhatsApp Web (executando <code>fetchLatestBaileysVersion()</code> via <code>node.exe</code> com timeout curto e fallback para <code>2.3000.1043857760</code>) e injetar <code>CONFIG_SESSION_PHONE_VERSION</code> no ambiente da Evolution API em <code>LocalRuntimeManager.start()</code>.</p>
+    </div>
+
+    <div class="card">
+      <h2>3. Correction Change Set Proposto</h2>
+      <table>
+        <thead><tr><th>CHG</th><th>Tipo</th><th>Artefato</th><th>Propósito</th></tr></thead>
+        <tbody>
+          <tr><td><code>CHG-001</code></td><td><code>code</code></td><td><code>app/services/runtime_manager.py</code></td><td>Resolver e injetar <code>CONFIG_SESSION_PHONE_VERSION</code> no ambiente da Evolution API</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>4. Testes Planejados</h2>
+      <ul>
+        <li><strong>Reprodução e Regressão (<code>tests_py/test_runtime_manager.py</code>):</strong> <code>test_runtime_manager_start_sets_config_session_phone_version</code> garante que <code>LocalRuntimeManager.start()</code> define <code>CONFIG_SESSION_PHONE_VERSION</code> no ambiente passado ao <code>node.exe</code> (tanto quando resolvido via helper quanto no fallback seguro).</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>5. Riscos e Escopo</h2>
+      <p><strong>change_risk: baixa.</strong> Alteração isolada na inicialização de variáveis de ambiente da Evolution API local; sem impacto em SQLite, contratos HTTP ou dados persistidos. Não altera <code>node_modules</code> empacotados.</p>
+    </div>
+
+    <div class="card">
+      <h2>6. Mini-Grafo do Bug</h2>
+      <div class="graph">
+        <div class="node center">
+          <strong><a href="../bug.md">#5 BUG-20261201-QR7K</a></strong><br/>
+          <small>Sem QR Code (WA version)</small>
+        </div>
+        <div class="edge">related-to (proposed) &rarr;</div>
+        <div class="node">
+          <strong><a href="../../BUG-20261130-EV40-evolution-save-data-instance/bug.md">#2 BUG-20261130-EV40</a></strong><br/>
+          <small>Persistência Baileys (DONE)</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>7. Matriz de Relações</h2>
+      <table>
+        <thead><tr><th>Origem</th><th>Tipo</th><th>Destino</th><th>Estado</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><a href="../bug.md">BUG-20261201-QR7K (#5)</a></td>
+            <td><code>related-to</code></td>
+            <td><a href="../../BUG-20261130-EV40-evolution-save-data-instance/bug.md">BUG-20261130-EV40 (#2)</a></td>
+            <td><code>proposed</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</body>
+</html>

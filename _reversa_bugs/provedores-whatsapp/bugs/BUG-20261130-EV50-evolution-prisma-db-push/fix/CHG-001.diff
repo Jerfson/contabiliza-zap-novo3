@@ -1,0 +1,44 @@
+--- a/tests_py/test_runtime_manager.py
++++ b/tests_py/test_runtime_manager.py
+@@ -63,3 +63,41 @@ def test_runtime_manager_stop_terminates_processes(tmp_path: Path, monkeypatch)
+     assert mgr._pg_started is False
+     assert len(run_calls) == 1
+     assert "stop" in run_calls[0]
++
++
++def test_runtime_manager_start_runs_prisma_db_push_before_evolution(tmp_path: Path, monkeypatch) -> None:
++    db = open_database(":memory:")
++    rt = tmp_path / "rt"
++    (rt / "node").mkdir(parents=True)
++    (rt / "node" / "node.exe").write_text("", encoding="utf-8")
++    (rt / "pgsql" / "bin").mkdir(parents=True)
++    (rt / "pgsql" / "bin" / "pg_ctl.exe").write_text("", encoding="utf-8")
++    (rt / "evolution-api" / "dist").mkdir(parents=True)
++    (rt / "evolution-api" / "dist" / "main.js").write_text("", encoding="utf-8")
++    (rt / "evolution-api" / "node_modules" / "prisma" / "build").mkdir(parents=True)
++    (rt / "evolution-api" / "node_modules" / "prisma" / "build" / "index.js").write_text("", encoding="utf-8")
++    (rt / "evolution-api" / "prisma").mkdir(parents=True)
++    (rt / "evolution-api" / "prisma" / "postgresql-schema.prisma").write_text("", encoding="utf-8")
++
++    mgr = LocalRuntimeManager(runtime_dir=rt, state_dir=tmp_path / "st")
++    events: list[tuple[str, list[str]]] = []
++
++    monkeypatch.setattr(mgr, "_start_postgres", lambda _pw: 55432)
++    monkeypatch.setattr("app.services.runtime_manager.find_available_port", lambda p, host="127.0.0.1": p)
++    monkeypatch.setattr("app.services.runtime_manager._wait_for_http", lambda _url, _t: True)
++    monkeypatch.setattr(
++        "subprocess.run",
++        lambda cmd, **kwargs: events.append(("run", [str(c) for c in cmd])),
++    )
++    monkeypatch.setattr(
++        "subprocess.Popen",
++        lambda cmd, **kwargs: events.append(("popen", [str(c) for c in cmd])) or MagicMock(),
++    )
++
++    result = mgr.start(db)
++    assert result["status"] == "running"
++    assert len(events) == 2
++    assert events[0][0] == "run"
++    assert "db" in events[0][1] and "push" in events[0][1]
++    assert events[1][0] == "popen"
++    assert events[1][1][1] == "dist/main.js"
