@@ -501,9 +501,7 @@ async function loadSettings() {
   const webhookInput = document.getElementById('cfg-evo-webhook-url');
   if (
     webhookInput &&
-    (!webhookInput.value ||
-      webhookInput.value.includes('host.docker.internal') ||
-      webhookInput.value === 'http://127.0.0.1:3000/api/webhooks/evolution')
+    (!webhookInput.value || webhookInput.value === 'http://127.0.0.1:3000/api/webhooks/evolution')
   ) {
     webhookInput.value = `${window.location.origin}/api/webhooks/evolution`;
   }
