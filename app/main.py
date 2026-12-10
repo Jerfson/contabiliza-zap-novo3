@@ -27,7 +27,6 @@ from app.routers import auth, clients, dispatch, licensing, receipts, settings, 
 from app.services.cert_alerts import process_certificate_alerts
 from app.services.dispatcher import process_failed_retries, process_rules_for_date
 from app.services.provider import resolve_active_provider
-from app.services.smtp import resolve_active_email_provider
 
 logger = logging.getLogger("contabilizazap")
 
@@ -52,10 +51,9 @@ async def _scheduler_loop(db: sqlite3.Connection) -> None:
         await asyncio.sleep(60)
         try:
             wa = resolve_active_provider(db)
-            mail = resolve_active_email_provider(db)
-            await process_rules_for_date(db, wa, {"respectTime": True}, mail)
-            await process_certificate_alerts(db, wa, email_provider=mail)
-            await process_failed_retries(db, wa, mail)
+            await process_rules_for_date(db, wa, {"respectTime": True})
+            await process_certificate_alerts(db, wa)
+            await process_failed_retries(db, wa)
         except Exception:
             logger.exception("Erro no agendador periódico")
 
@@ -63,7 +61,6 @@ async def _scheduler_loop(db: sqlite3.Connection) -> None:
 def create_app(
     db: sqlite3.Connection | None = None,
     provider: Any = None,
-    email_provider: Any = None,
     *,
     enable_scheduler: bool = False,
 ) -> FastAPI:
@@ -86,7 +83,6 @@ def create_app(
     app = FastAPI(title="ContabilizaZap", version="1.0.0", lifespan=lifespan)
     app.state.db = conn
     app.state.provider = provider
-    app.state.email_provider = email_provider
 
     @app.exception_handler(AppError)
     async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:

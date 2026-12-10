@@ -482,7 +482,7 @@ document.getElementById('btn-notify-all-certs').addEventListener('click', async 
   }
 });
 
-// Configurações / Evolution API / SMTP
+// Configurações / Evolution API
 async function loadSettings() {
   const cfg = await api('/api/settings');
   document.getElementById('cfg-provider-mode').value = cfg.provider_mode;
@@ -512,18 +512,6 @@ async function loadSettings() {
   document.getElementById('cfg-adhoc-batch-size').value = cfg.adhoc_batch_size ?? 20;
   document.getElementById('cfg-adhoc-pause-min').value = cfg.adhoc_block_pause_min_seconds ?? 120;
   document.getElementById('cfg-adhoc-pause-max').value = cfg.adhoc_block_pause_max_seconds ?? 180;
-
-  document.getElementById('cfg-smtp-enabled').checked = Boolean(cfg.smtp_enabled);
-  document.getElementById('cfg-smtp-host').value = cfg.smtp_host || '';
-  document.getElementById('cfg-smtp-port').value = cfg.smtp_port || 587;
-  document.getElementById('cfg-smtp-secure').value = cfg.smtp_secure || 'starttls';
-  document.getElementById('cfg-smtp-user').value = cfg.smtp_user || '';
-  document.getElementById('cfg-smtp-from').value = cfg.smtp_from || '';
-  document.getElementById('cfg-smtp-pass').value = '';
-  document.getElementById('cfg-smtp-pass-hint').textContent = cfg.has_smtp_password
-    ? '(senha já configurada — deixe vazio para manter)'
-    : '(nenhuma senha salva)';
-  document.getElementById('smtp-test-result').textContent = '';
 }
 
 document.getElementById('settings-form').addEventListener('submit', async (e) => {
@@ -639,51 +627,6 @@ document.getElementById('btn-evo-set-webhook').addEventListener('click', async (
         evolution_instance: document.getElementById('cfg-evo-instance').value,
         evolution_api_key: document.getElementById('cfg-evo-key').value,
         webhook_url: document.getElementById('cfg-evo-webhook-url').value
-      })
-    });
-    out.textContent = res.message;
-    showToast(res.message, !res.ok);
-  } catch (err) {
-    out.textContent = err.message;
-    showToast(err.message, true);
-  }
-});
-
-document.getElementById('smtp-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  try {
-    await api('/api/settings', {
-      method: 'PUT',
-      body: JSON.stringify({
-        smtp_enabled: document.getElementById('cfg-smtp-enabled').checked,
-        smtp_host: document.getElementById('cfg-smtp-host').value,
-        smtp_port: Number(document.getElementById('cfg-smtp-port').value || 587),
-        smtp_secure: document.getElementById('cfg-smtp-secure').value,
-        smtp_user: document.getElementById('cfg-smtp-user').value,
-        smtp_password: document.getElementById('cfg-smtp-pass').value,
-        smtp_from: document.getElementById('cfg-smtp-from').value
-      })
-    });
-    showToast('Configurações SMTP salvas!');
-    loadSettings();
-  } catch (err) {
-    showToast(err.message, true);
-  }
-});
-
-document.getElementById('btn-test-smtp').addEventListener('click', async () => {
-  const out = document.getElementById('smtp-test-result');
-  out.textContent = 'Testando conexão SMTP...';
-  try {
-    const res = await api('/api/settings/test-smtp', {
-      method: 'POST',
-      body: JSON.stringify({
-        smtp_host: document.getElementById('cfg-smtp-host').value,
-        smtp_port: Number(document.getElementById('cfg-smtp-port').value || 587),
-        smtp_secure: document.getElementById('cfg-smtp-secure').value,
-        smtp_user: document.getElementById('cfg-smtp-user').value,
-        smtp_password: document.getElementById('cfg-smtp-pass').value,
-        smtp_from: document.getElementById('cfg-smtp-from').value
       })
     });
     out.textContent = res.message;

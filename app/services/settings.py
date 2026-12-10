@@ -11,7 +11,6 @@ from app.services.crypto import decrypt_secret, encrypt_secret, is_encrypted
 
 ALLOWED_MODES = ("local", "evolution")
 ALLOWED_EVOLUTION_RUNTIME_MODES = ("local", "external")
-ALLOWED_SMTP_SECURE = ("starttls", "tls", "none")
 DEFAULT_CERT_MILESTONES = [30, 15, 7, 0]
 DEFAULT_ADHOC_BATCH_SIZE = 20
 DEFAULT_ADHOC_BLOCK_PAUSE_MIN_SECONDS = 120
@@ -84,15 +83,8 @@ def get_raw_settings(db: sqlite3.Connection) -> dict[str, Any]:
     rows = db.execute("SELECT key, value FROM app_settings").fetchall()
     settings_map = {r["key"]: r["value"] for r in rows}
 
-    try:
-        raw_port = int(settings_map.get("smtp_port", 587))
-    except (TypeError, ValueError):
-        raw_port = 587
-    smtp_port = raw_port if 1 <= raw_port <= 65535 else 587
-
     mode = settings_map.get("provider_mode", "local")
     evo_runtime_mode = settings_map.get("evolution_runtime_mode", "external")
-    smtp_secure = settings_map.get("smtp_secure", "starttls")
 
     return {
         "provider_mode": mode if mode in ALLOWED_MODES else "local",
@@ -103,13 +95,6 @@ def get_raw_settings(db: sqlite3.Connection) -> dict[str, Any]:
         "evolution_instance": str(settings_map.get("evolution_instance") or "").strip(),
         "evolution_api_key": decrypt_secret(str(settings_map.get("evolution_api_key") or "").strip()),
         "evolution_webhook_secret": decrypt_secret(str(settings_map.get("evolution_webhook_secret") or "").strip()),
-        "smtp_enabled": settings_map.get("smtp_enabled") == "true",
-        "smtp_host": str(settings_map.get("smtp_host") or "").strip(),
-        "smtp_port": smtp_port,
-        "smtp_secure": smtp_secure if smtp_secure in ALLOWED_SMTP_SECURE else "starttls",
-        "smtp_user": str(settings_map.get("smtp_user") or "").strip(),
-        "smtp_password": decrypt_secret(str(settings_map.get("smtp_password") or "")),
-        "smtp_from": str(settings_map.get("smtp_from") or "").strip(),
         "cert_auto_enabled": settings_map.get("cert_auto_enabled") == "true",
         "cert_auto_milestones": (
             parse_cert_milestones(settings_map["cert_auto_milestones"])
@@ -149,14 +134,6 @@ def get_public_settings(db: sqlite3.Connection) -> dict[str, Any]:
         "evolution_api_key_masked": "••••••••" if raw["evolution_api_key"] else "",
         "has_evolution_webhook_secret": bool(raw["evolution_webhook_secret"]),
         "evolution_webhook_secret_masked": "••••••••" if raw["evolution_webhook_secret"] else "",
-        "smtp_enabled": raw["smtp_enabled"],
-        "smtp_host": raw["smtp_host"],
-        "smtp_port": raw["smtp_port"],
-        "smtp_secure": raw["smtp_secure"],
-        "smtp_user": raw["smtp_user"],
-        "smtp_from": raw["smtp_from"],
-        "has_smtp_password": bool(raw["smtp_password"]),
-        "smtp_password_masked": "••••••••" if raw["smtp_password"] else "",
         "cert_auto_enabled": raw["cert_auto_enabled"],
         "cert_auto_milestones": raw["cert_auto_milestones"],
         "adhoc_batch_size": raw["adhoc_batch_size"],
@@ -196,33 +173,6 @@ def update_settings(db: sqlite3.Connection, payload: dict[str, Any] | None = Non
     evolution_api_key = incoming_key or current["evolution_api_key"]
     incoming_webhook_secret = str(data.get("evolution_webhook_secret") or "").strip()
     evolution_webhook_secret = incoming_webhook_secret or current["evolution_webhook_secret"]
-
-    smtp_enabled = bool(data["smtp_enabled"]) if data.get("smtp_enabled") is not None else current["smtp_enabled"]
-    smtp_host = str(data["smtp_host"]).strip() if data.get("smtp_host") is not None else current["smtp_host"]
-
-    if data.get("smtp_port") is not None:
-        try:
-            smtp_port = int(data["smtp_port"])
-        except (TypeError, ValueError) as exc:
-            raise AppError("Porta SMTP inválida. Informe um número entre 1 e 65535.", 400) from exc
-    else:
-        smtp_port = current["smtp_port"]
-
-    if smtp_port < 1 or smtp_port > 65535:
-        raise AppError("Porta SMTP inválida. Informe um número entre 1 e 65535.", 400)
-
-    smtp_secure = (
-        str(data["smtp_secure"]).strip()
-        if data.get("smtp_secure") is not None
-        else current["smtp_secure"]
-    )
-    if smtp_secure not in ALLOWED_SMTP_SECURE:
-        raise AppError('Modo de segurança SMTP inválido. Use "starttls", "tls" ou "none".', 400)
-
-    smtp_user = str(data["smtp_user"]).strip() if data.get("smtp_user") is not None else current["smtp_user"]
-    incoming_smtp_pass = str(data.get("smtp_password") or "")
-    smtp_password = incoming_smtp_pass or current["smtp_password"]
-    smtp_from = str(data["smtp_from"]).strip() if data.get("smtp_from") is not None else current["smtp_from"]
 
     cert_auto_enabled = (
         bool(data["cert_auto_enabled"])
@@ -278,13 +228,6 @@ def update_settings(db: sqlite3.Connection, payload: dict[str, Any] | None = Non
         ("evolution_instance", evolution_instance, now),
         ("evolution_api_key", encrypt_secret(evolution_api_key), now),
         ("evolution_webhook_secret", encrypt_secret(evolution_webhook_secret), now),
-        ("smtp_enabled", "true" if smtp_enabled else "false", now),
-        ("smtp_host", smtp_host, now),
-        ("smtp_port", str(smtp_port), now),
-        ("smtp_secure", smtp_secure, now),
-        ("smtp_user", smtp_user, now),
-        ("smtp_password", encrypt_secret(smtp_password), now),
-        ("smtp_from", smtp_from, now),
         ("cert_auto_enabled", "true" if cert_auto_enabled else "false", now),
         ("cert_auto_milestones", ",".join(str(m) for m in cert_auto_milestones), now),
         ("adhoc_batch_size", str(adhoc_batch_size), now),

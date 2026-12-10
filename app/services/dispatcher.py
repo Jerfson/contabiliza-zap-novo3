@@ -83,60 +83,20 @@ def get_competence_strings(date_input: datetime | date | str | None = None) -> d
     }
 
 
-async def send_simultaneous_email(
-    db: sqlite3.Connection,
-    *,
-    email_provider: Any,
-    rule_id: int | None,
-    client: dict[str, Any],
-    template_id: int | None,
-    category: str,
-    competence_key: str,
-    text: str,
-    subject: str,
-) -> None:
-    """Send simultaneous email if email_provider is configured and record log."""
-    if email_provider is None:
-        return
-    email_res = await email_provider.send(client=client, message=text, subject=subject)
-    now = utc_now_iso()
-    db.execute(
-        """
-        INSERT INTO dispatch_logs (rule_id, client_id, template_id, category, competence, rendered_message, channel, status, error_message, sent_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            rule_id,
-            client["id"],
-            template_id,
-            category,
-            competence_key,
-            text,
-            email_res.get("channel") or "email_smtp",
-            "enviado" if email_res.get("ok") else "falhou",
-            "" if email_res.get("ok") else (email_res.get("error") or "Erro ao enviar e-mail."),
-            now,
-        ),
-    )
-    db.commit()
-
-
 async def dispatch_single_message(
     db: sqlite3.Connection,
     *,
     provider: Any,
-    email_provider: Any,
     rule_id: int | None,
     client: dict[str, Any],
     template_id: int | None,
     category: str,
     competence_key: str,
     text: str,
-    email_subject: str,
     include_rendered: bool = False,
     milestone: str | None = None,
 ) -> tuple[bool, dict[str, Any]]:
-    """Send a single WhatsApp message, log result, and trigger simultaneous email."""
+    """Send a single WhatsApp message and log result."""
     res = await provider.send(client=client, message=text, category=category)
     now = utc_now_iso()
     ok = bool(res.get("ok"))
@@ -169,17 +129,6 @@ async def dispatch_single_message(
     else:
         entry["error_message"] = res.get("error")
 
-    await send_simultaneous_email(
-        db,
-        email_provider=email_provider,
-        rule_id=rule_id,
-        client=client,
-        template_id=template_id,
-        category=category,
-        competence_key=competence_key,
-        text=text,
-        subject=email_subject,
-    )
     return ok, entry
 
 
@@ -187,7 +136,6 @@ async def process_rules_for_date(
     db: sqlite3.Connection,
     provider: Any = None,
     options: dict[str, Any] | None = None,
-    email_provider: Any = None,
 ) -> dict[str, Any]:
     """Process all active rules for the target day with competence-level idempotency."""
     active_provider = provider or LocalWhatsappProvider()
@@ -268,14 +216,12 @@ async def process_rules_for_date(
             ok, entry = await dispatch_single_message(
                 db,
                 provider=active_provider,
-                email_provider=email_provider,
                 rule_id=rule["id"],
                 client=client,
                 template_id=rule["template_id"],
                 category=rule["category"],
                 competence_key=comp_key,
                 text=text,
-                email_subject=f"{rule['name']} — {comp_display}",
             )
             if ok:
                 sent += 1
@@ -357,7 +303,6 @@ async def send_adhoc(
     db: sqlite3.Connection,
     provider: Any = None,
     payload: dict[str, Any] | None = None,
-    email_provider: Any = None,
 ) -> dict[str, Any]:
     """Send ad-hoc personalized messages to selected clients or by tag."""
     active_provider = provider or LocalWhatsappProvider()
@@ -378,14 +323,12 @@ async def send_adhoc(
         ok, entry = await dispatch_single_message(
             db,
             provider=active_provider,
-            email_provider=email_provider,
             rule_id=None,
             client=client,
             template_id=ctx["template_id"],
             category=ctx["category"],
             competence_key=ctx["comp_key"],
             text=text,
-            email_subject=f"{CATEGORY_LABELS.get(ctx['category'], 'Comunicado')} — {ctx['comp_display']}",
             include_rendered=True,
         )
         if ok:
@@ -431,7 +374,6 @@ class AdHocJobManager:
         db: sqlite3.Connection,
         provider: Any,
         payload: dict[str, Any] | None = None,
-        email_provider: Any = None,
     ) -> dict[str, Any]:
         if self._task is not None and not self._task.done():
             raise AppError("Já existe um envio avulso em andamento. Aguarde ou cancele antes de iniciar outro.", 409)
@@ -460,14 +402,13 @@ class AdHocJobManager:
             "started_at": utc_now_iso(),
             "finished_at": None,
         }
-        self._task = asyncio.create_task(self._run(db, active_provider, email_provider, ctx))
+        self._task = asyncio.create_task(self._run(db, active_provider, ctx))
         return self.get_status()
 
     async def _run(
         self,
         db: sqlite3.Connection,
         provider: Any,
-        email_provider: Any,
         ctx: dict[str, Any],
     ) -> None:
         cancel_event = self._cancel_event
@@ -499,14 +440,12 @@ class AdHocJobManager:
                 ok, entry = await dispatch_single_message(
                     db,
                     provider=provider,
-                    email_provider=email_provider,
                     rule_id=None,
                     client=client,
                     template_id=ctx["template_id"],
                     category=ctx["category"],
                     competence_key=ctx["comp_key"],
                     text=text,
-                    email_subject=f"{CATEGORY_LABELS.get(ctx['category'], 'Comunicado')} — {ctx['comp_display']}",
                     include_rendered=True,
                 )
                 self._state["processed"] += 1
@@ -620,12 +559,10 @@ async def _execute_log_retry(
     row: sqlite3.Row,
     *,
     provider: Any = None,
-    email_provider: Any = None,
     wa_attempted: int = 0,
 ) -> dict[str, Any]:
     """Re-attempt delivery for a single failed dispatch_logs row and update it in-place."""
     from app.services.provider import resolve_active_provider
-    from app.services.smtp import resolve_active_email_provider
 
     if row["status"] != "falhou":
         raise AppError("Apenas disparos com status 'falhou' podem ser reenviados.", 400)
@@ -640,24 +577,15 @@ async def _execute_log_retry(
         "email": row["client_email"],
     }
 
-    if row["channel"] == "email_smtp":
-        if not str(row["client_email"] or "").strip():
-            raise AppError("Cliente não possui e-mail cadastrado.", 400)
-        active_email = email_provider if email_provider is not None else resolve_active_email_provider(db)
-        if active_email is None:
-            raise AppError("Provedor SMTP não está habilitado ou configurado.", 400)
-        subject = CATEGORY_LABELS.get(row["category"], "Lembrete Contábil")
-        res = await active_email.send(client=client_dict, message=row["rendered_message"], subject=subject)
-    else:
-        if not str(row["client_whatsapp"] or "").strip():
-            raise AppError("Cliente não possui WhatsApp cadastrado.", 400)
-        active_wa = provider if provider is not None else resolve_active_provider(db)
-        await apply_evolution_batch_delay(active_wa, wa_attempted)
-        res = await active_wa.send(
-            client=client_dict,
-            message=row["rendered_message"],
-            category=row["category"],
-        )
+    if not str(row["client_whatsapp"] or "").strip():
+        raise AppError("Cliente não possui WhatsApp cadastrado.", 400)
+    active_wa = provider if provider is not None else resolve_active_provider(db)
+    await apply_evolution_batch_delay(active_wa, wa_attempted)
+    res = await active_wa.send(
+        client=client_dict,
+        message=row["rendered_message"],
+        category=row["category"],
+    )
 
     ok = bool(res.get("ok"))
     new_status = "enviado" if ok else "falhou"
@@ -693,7 +621,6 @@ async def retry_dispatch_log(
     log_id: int,
     *,
     provider: Any = None,
-    email_provider: Any = None,
 ) -> dict[str, Any]:
     """Retry a single failed dispatch log by ID."""
     row = db.execute(
@@ -708,7 +635,7 @@ async def retry_dispatch_log(
     ).fetchone()
     if row is None:
         raise AppError("Registro de disparo não encontrado.", 404)
-    return await _execute_log_retry(db, row, provider=provider, email_provider=email_provider)
+    return await _execute_log_retry(db, row, provider=provider)
 
 
 async def retry_failed_logs(
@@ -721,7 +648,6 @@ async def retry_failed_logs(
     date_to: str = "",
     limit: int = 200,
     provider: Any = None,
-    email_provider: Any = None,
 ) -> dict[str, Any]:
     """Retry all failed dispatch logs matching the active history filters."""
     where_sql, params = _build_log_where(
@@ -756,11 +682,9 @@ async def retry_failed_logs(
                 db,
                 row,
                 provider=provider,
-                email_provider=email_provider,
                 wa_attempted=wa_attempted,
             )
-            if row["channel"] != "email_smtp":
-                wa_attempted += 1
+            wa_attempted += 1
             if result["ok"]:
                 sent += 1
             else:
@@ -786,7 +710,6 @@ async def retry_failed_logs(
 async def process_failed_retries(
     db: sqlite3.Connection,
     provider: Any = None,
-    email_provider: Any = None,
     *,
     max_retries: int = 3,
 ) -> dict[str, int]:
@@ -815,11 +738,9 @@ async def process_failed_retries(
                 db,
                 row,
                 provider=provider,
-                email_provider=email_provider,
                 wa_attempted=wa_attempted,
             )
-            if row["channel"] != "email_smtp":
-                wa_attempted += 1
+            wa_attempted += 1
             if result["ok"]:
                 sent += 1
             else:

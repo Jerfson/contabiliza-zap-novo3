@@ -11,7 +11,6 @@ from app.core.db import open_database
 from app.main import create_app
 from app.services.auth import clear_rate_limit_for_tests
 from app.services.provider import EvolutionWhatsappProvider
-from app.services.smtp import SmtpEmailProvider
 
 
 def test_evolution_provider_mock():
@@ -39,46 +38,6 @@ def test_evolution_provider_mock():
     assert send["channel"] == "evolution_api"
 
 
-def test_smtp_provider_validation_and_mock():
-    class FakeSmtp:
-        def __init__(self, **_kwargs):
-            self.sent = []
-
-        def ehlo(self):
-            return (250, b"OK")
-
-        def starttls(self, **_kwargs):
-            return (220, b"Ready")
-
-        def login(self, _user, _pwd):
-            return (235, b"Auth OK")
-
-        def send_message(self, msg):
-            self.sent.append(msg)
-
-        def quit(self):
-            return (221, b"Bye")
-
-        def close(self):
-            pass
-
-    fake = FakeSmtp()
-    smtp = SmtpEmailProvider(
-        host="smtp.example.com",
-        port=587,
-        secure="starttls",
-        user="user@example.com",
-        password="secret",
-        from_addr="no-reply@example.com",
-        smtp_factory=lambda **_kw: fake,
-    )
-
-    assert asyncio.run(smtp.test_connection())["ok"] is True
-    assert asyncio.run(smtp.send(client={"email": ""}, message="Oi"))["ok"] is False
-    assert asyncio.run(smtp.send(client={"email": "cliente@empresa.com"}, message="Oi", subject="Teste"))["ok"] is True
-    assert len(fake.sent) == 1
-
-
 def test_settings_secret_masking_and_preservation():
     clear_rate_limit_for_tests()
     db = open_database(":memory:")
@@ -92,23 +51,17 @@ def test_settings_secret_masking_and_preservation():
             "evolution_url": "https://evo.local/",
             "evolution_instance": "main",
             "evolution_api_key": "my-secret-key",
-            "smtp_enabled": True,
-            "smtp_host": "smtp.local",
-            "smtp_password": "smtp-secret",
-            "smtp_from": "a@b.com",
         },
     ).json()
     assert put1["has_evolution_api_key"] is True
     assert put1["evolution_api_key_masked"] == "••••••••"
-    assert put1["has_smtp_password"] is True
 
     put2 = client.put(
         "/api/settings",
-        json={"evolution_instance": "main2", "evolution_api_key": "", "smtp_password": ""},
+        json={"evolution_instance": "main2", "evolution_api_key": ""},
     ).json()
     assert put2["evolution_instance"] == "main2"
     assert put2["has_evolution_api_key"] is True
-    assert put2["has_smtp_password"] is True
 
 
 def test_evolution_connect_auto_create_logout_and_webhook():

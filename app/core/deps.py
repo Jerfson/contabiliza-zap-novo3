@@ -11,7 +11,6 @@ from app.core.errors import AppError
 from app.services.auth import SESSION_COOKIE_NAME, get_session
 from app.services.licensing import get_license_status, is_license_enforced
 from app.services.provider import resolve_active_provider
-from app.services.smtp import resolve_active_email_provider
 
 
 def get_db(request: Request) -> sqlite3.Connection:
@@ -24,13 +23,6 @@ def get_provider(request: Request) -> Any:
     if request.app.state.provider is not None:
         return request.app.state.provider
     return resolve_active_provider(request.app.state.db)
-
-
-def get_email_provider(request: Request) -> Any:
-    """Return injected email provider or resolve active SMTP provider from settings."""
-    if request.app.state.email_provider is not None:
-        return request.app.state.email_provider
-    return resolve_active_email_provider(request.app.state.db)
 
 
 def is_secure_request(request: Request) -> bool:

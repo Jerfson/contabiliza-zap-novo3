@@ -115,7 +115,6 @@ async def send_certificate_renewal_reminder(
     client_ids: list[int] | None = None,
     days: int = 30,
     reference_date: datetime | date | str | None = None,
-    email_provider: Any = None,
 ) -> dict[str, Any]:
     """Send A1 certificate renewal reminders for selected or all expiring clients."""
     active_provider = provider or LocalWhatsappProvider()
@@ -156,14 +155,12 @@ async def send_certificate_renewal_reminder(
         ok, entry = await dispatch_single_message(
             db,
             provider=active_provider,
-            email_provider=email_provider,
             rule_id=None,
             client=item,
             template_id=tpl["id"],
             category="aviso",
             competence_key=comp_key,
             text=text,
-            email_subject="Renovação de Certificado Digital A1",
             include_rendered=True,
         )
         if ok:
@@ -181,7 +178,6 @@ async def process_certificate_alerts(
     *,
     reference_date: datetime | date | str | None = None,
     force: bool = False,
-    email_provider: Any = None,
 ) -> dict[str, Any]:
     """Process automatic A1 certificate alerts by configurable milestones with idempotency."""
     cfg = get_raw_settings(db)
@@ -257,14 +253,12 @@ async def process_certificate_alerts(
         ok, entry = await dispatch_single_message(
             db,
             provider=active_provider,
-            email_provider=email_provider,
             rule_id=None,
             client=client,
             template_id=tpl["id"],
             category="aviso",
             competence_key=comp_key,
             text=text,
-            email_subject="Renovação de Certificado Digital A1",
             milestone=milestone,
         )
         if ok:

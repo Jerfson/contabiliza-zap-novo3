@@ -250,14 +250,12 @@ async def reject_receipt(
         ok, _entry = await dispatch_single_message(
             db,
             provider=active_wa,
-            email_provider=None,
             rule_id=None,
             client=dict(client_row),
             template_id=None,
             category="aviso",
             competence_key=comp,
             text=text,
-            email_subject="",
         )
         notified = ok
 

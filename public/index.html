@@ -442,49 +442,6 @@
         </div>
 
         <div class="card mt-1" style="max-width: 620px;">
-          <h2>E-mail (SMTP — envio simultâneo)</h2>
-          <p class="subtitle">Quando habilitado, os disparos são enviados automaticamente por WhatsApp e E-mail juntos.</p>
-          <form id="smtp-form" class="form-stack mt-1">
-            <label class="checkbox-row">
-              <input type="checkbox" id="cfg-smtp-enabled" /> Habilitar envio simultâneo por E-mail (SMTP)
-            </label>
-            <div class="two-cols">
-              <label>Servidor SMTP (Host)
-                <input type="text" id="cfg-smtp-host" placeholder="smtp.seudominio.com" />
-              </label>
-              <label>Porta
-                <input type="number" id="cfg-smtp-port" min="1" max="65535" value="587" />
-              </label>
-            </div>
-            <div class="two-cols">
-              <label>Segurança
-                <select id="cfg-smtp-secure">
-                  <option value="starttls">STARTTLS (porta 587)</option>
-                  <option value="tls">TLS / SSL (porta 465)</option>
-                  <option value="none">Sem criptografia (porta 25 / local)</option>
-                </select>
-              </label>
-              <label>E-mail Remetente
-                <input type="email" id="cfg-smtp-from" placeholder="lembretes@escritorio.com.br" />
-              </label>
-            </div>
-            <div class="two-cols">
-              <label>Usuário SMTP
-                <input type="text" id="cfg-smtp-user" placeholder="usuario@escritorio.com.br" />
-              </label>
-              <label>Senha SMTP <small id="cfg-smtp-pass-hint" class="subtitle"></small>
-                <input type="password" id="cfg-smtp-pass" placeholder="Deixe vazio para manter a atual" />
-              </label>
-            </div>
-            <div class="inline-actions">
-              <button type="submit" class="btn btn-primary">Salvar SMTP</button>
-              <button type="button" id="btn-test-smtp" class="btn btn-ghost">Testar Conexão SMTP</button>
-            </div>
-            <div id="smtp-test-result" class="subtitle"></div>
-          </form>
-        </div>
-
-        <div class="card mt-1" style="max-width: 620px;">
           <h2>Alterar Senha de Acesso</h2>
           <form id="password-form" class="form-stack mt-1">
             <label>Senha atual

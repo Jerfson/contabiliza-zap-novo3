@@ -29,7 +29,6 @@ def test_settings_encrypts_secrets_in_sqlite_and_reads_plaintext_legacy() -> Non
             "evolution_instance": "contabilizazap",
             "evolution_api_key": "evo-secret-xyz",
             "evolution_webhook_secret": "wh-secret-abc",
-            "smtp_password": "smtp-secret-password",
         },
     )
 
@@ -39,14 +38,11 @@ def test_settings_encrypts_secrets_in_sqlite_and_reads_plaintext_legacy() -> Non
     assert is_encrypted(rows["evolution_api_key"])
     assert rows["evolution_webhook_secret"] != "wh-secret-abc"
     assert is_encrypted(rows["evolution_webhook_secret"])
-    assert rows["smtp_password"] != "smtp-secret-password"
-    assert is_encrypted(rows["smtp_password"])
 
     # Raw settings service decrypts transparently for internal usage
     raw = get_raw_settings(db)
     assert raw["evolution_api_key"] == "evo-secret-xyz"
     assert raw["evolution_webhook_secret"] == "wh-secret-abc"
-    assert raw["smtp_password"] == "smtp-secret-password"
 
     # Public settings still mask secrets
     pub = get_public_settings(db)
@@ -55,11 +51,11 @@ def test_settings_encrypts_secrets_in_sqlite_and_reads_plaintext_legacy() -> Non
 
     # Legacy plaintext row in SQLite is still readable transparently
     db.execute(
-        "UPDATE app_settings SET value = ? WHERE key = 'smtp_password'",
-        ("legacy-plain-pass",),
+        "UPDATE app_settings SET value = ? WHERE key = 'evolution_webhook_secret'",
+        ("legacy-plain-secret",),
     )
     db.commit()
-    assert get_raw_settings(db)["smtp_password"] == "legacy-plain-pass"
+    assert get_raw_settings(db)["evolution_webhook_secret"] == "legacy-plain-secret"
 
 
 def test_resolve_data_dir_respects_env_and_desktop_mode(monkeypatch, tmp_path: Path) -> None:

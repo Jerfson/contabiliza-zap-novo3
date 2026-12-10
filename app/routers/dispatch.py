@@ -9,7 +9,6 @@ from fastapi import APIRouter, Body, Depends, Query, Request
 
 from app.core.deps import (
     get_db,
-    get_email_provider,
     get_provider,
     require_session,
 )
@@ -87,14 +86,13 @@ async def post_run_rules(
     body: RunRulesRequest = Body(default_factory=RunRulesRequest),
     db: sqlite3.Connection = Depends(get_db),
     provider: Any = Depends(get_provider),
-    email_provider: Any = Depends(get_email_provider),
 ) -> dict[str, Any]:
     options: dict[str, Any] = {"respectTime": body.respect_time}
     if body.day_of_month is not None:
         options["dayOfMonth"] = int(body.day_of_month)
     if body.competence:
         options["competence"] = body.competence
-    return await process_rules_for_date(db, provider, options, email_provider)
+    return await process_rules_for_date(db, provider, options)
 
 
 def _get_adhoc_manager(request: Request) -> AdHocJobManager:
@@ -110,9 +108,8 @@ async def post_adhoc(
     body: AdHocDispatchRequest,
     db: sqlite3.Connection = Depends(get_db),
     provider: Any = Depends(get_provider),
-    email_provider: Any = Depends(get_email_provider),
 ) -> dict[str, Any]:
-    return await send_adhoc(db, provider, body.model_dump(exclude_unset=True), email_provider)
+    return await send_adhoc(db, provider, body.model_dump(exclude_unset=True))
 
 
 @router.post("/dispatch/adhoc/start")
@@ -121,10 +118,9 @@ async def post_adhoc_start(
     body: AdHocDispatchRequest,
     db: sqlite3.Connection = Depends(get_db),
     provider: Any = Depends(get_provider),
-    email_provider: Any = Depends(get_email_provider),
 ) -> dict[str, Any]:
     manager = _get_adhoc_manager(request)
-    return manager.start(db, provider, body.model_dump(exclude_unset=True), email_provider)
+    return manager.start(db, provider, body.model_dump(exclude_unset=True))
 
 
 @router.get("/dispatch/adhoc/status")
@@ -142,14 +138,12 @@ async def post_cert_renewal(
     body: CertRenewalRequest = Body(default_factory=CertRenewalRequest),
     db: sqlite3.Connection = Depends(get_db),
     provider: Any = Depends(get_provider),
-    email_provider: Any = Depends(get_email_provider),
 ) -> dict[str, Any]:
     return await send_certificate_renewal_reminder(
         db,
         provider,
         client_ids=body.client_ids,
         days=body.days,
-        email_provider=email_provider,
     )
 
 
@@ -158,13 +152,11 @@ async def post_run_cert_alerts(
     body: RunCertAlertsRequest = Body(default_factory=RunCertAlertsRequest),
     db: sqlite3.Connection = Depends(get_db),
     provider: Any = Depends(get_provider),
-    email_provider: Any = Depends(get_email_provider),
 ) -> dict[str, Any]:
     return await process_certificate_alerts(
         db,
         provider,
         force=body.force,
-        email_provider=email_provider,
     )
 
 
@@ -196,13 +188,11 @@ async def post_retry_log(
     log_id: int,
     db: sqlite3.Connection = Depends(get_db),
     provider: Any = Depends(get_provider),
-    email_provider: Any = Depends(get_email_provider),
 ) -> dict[str, Any]:
     return await retry_dispatch_log(
         db,
         log_id,
         provider=provider,
-        email_provider=email_provider,
     )
 
 
@@ -211,7 +201,6 @@ async def post_retry_failed_logs(
     body: RetryFailedRequest | None = None,
     db: sqlite3.Connection = Depends(get_db),
     provider: Any = Depends(get_provider),
-    email_provider: Any = Depends(get_email_provider),
 ) -> dict[str, Any]:
     req = body or RetryFailedRequest()
     return await retry_failed_logs(
@@ -222,5 +211,4 @@ async def post_retry_failed_logs(
         date_from=req.date_from,
         date_to=req.date_to,
         provider=provider,
-        email_provider=email_provider,
     )
