@@ -1,4 +1,4 @@
-"""Tests for ad-hoc batch queue, block pause, cancellation, and settings validation."""
+"""Tests for ad-hoc batch queue and cancellation."""
 
 from __future__ import annotations
 
@@ -6,78 +6,11 @@ import asyncio
 import time
 
 import httpx
-from fastapi.testclient import TestClient
 
 from app.core.db import open_database
 from app.main import create_app
 from app.services.auth import clear_rate_limit_for_tests
-from app.services.dispatcher import apply_evolution_batch_delay
-from app.services.provider import EvolutionWhatsappProvider, LocalWhatsappProvider
-
-
-def _make_authed_client(provider=None):
-    clear_rate_limit_for_tests()
-    db = open_database(":memory:")
-    app = create_app(db=db, provider=provider or LocalWhatsappProvider())
-    client = TestClient(app)
-    res = client.post("/api/auth/setup", json={"username": "admin", "password": "password123"})
-    assert res.status_code == 201
-    return client, db
-
-
-def test_settings_adhoc_batch_defaults_and_validation():
-    client, _db = _make_authed_client()
-
-    get_res = client.get("/api/settings")
-    assert get_res.status_code == 200
-    data = get_res.json()
-    assert data["adhoc_batch_size"] == 20
-    assert data["adhoc_block_pause_min_seconds"] == 120
-    assert data["adhoc_block_pause_max_seconds"] == 180
-
-    upd = client.put(
-        "/api/settings",
-        json={
-            "adhoc_batch_size": 15,
-            "adhoc_block_pause_min_seconds": 60,
-            "adhoc_block_pause_max_seconds": 90,
-        },
-    )
-    assert upd.status_code == 200
-    assert upd.json()["adhoc_batch_size"] == 15
-    assert upd.json()["adhoc_block_pause_min_seconds"] == 60
-    assert upd.json()["adhoc_block_pause_max_seconds"] == 90
-
-    bad_range = client.put(
-        "/api/settings",
-        json={
-            "adhoc_batch_size": 20,
-            "adhoc_block_pause_min_seconds": 200,
-            "adhoc_block_pause_max_seconds": 100,
-        },
-    )
-    assert bad_range.status_code == 400
-
-
-def test_apply_evolution_batch_delay_block_pause(monkeypatch):
-    sleeps: list[float] = []
-
-    async def fake_sleep(delay: float):
-        sleeps.append(delay)
-
-    monkeypatch.setattr("app.services.dispatcher.asyncio.sleep", fake_sleep)
-    monkeypatch.setattr("app.services.dispatcher.random.uniform", lambda a, b: (a + b) / 2)
-
-    evo = EvolutionWhatsappProvider(base_url="http://127.0.0.1:8080", instance="inst", api_key="key")
-
-    d0 = asyncio.run(apply_evolution_batch_delay(evo, 0, block_size=2, block_pause_min=120, block_pause_max=180))
-    d1 = asyncio.run(apply_evolution_batch_delay(evo, 1, block_size=2, block_pause_min=120, block_pause_max=180))
-    d2 = asyncio.run(apply_evolution_batch_delay(evo, 2, block_size=2, block_pause_min=120, block_pause_max=180))
-
-    assert d0 == 0.0
-    assert d1 == 11.5
-    assert d2 == 150.0
-    assert sleeps == [11.5, 150.0]
+from app.services.provider import LocalWhatsappProvider
 
 
 def test_adhoc_start_status_and_409_conflict():

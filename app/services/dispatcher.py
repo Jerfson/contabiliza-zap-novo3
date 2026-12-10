@@ -3,17 +3,15 @@
 from __future__ import annotations
 
 import asyncio
-import math
 import random
 import sqlite3
 import uuid
 from datetime import date, datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
 from app.core.errors import AppError
 from app.services.clients import list_clients
 from app.services.provider import LocalWhatsappProvider, build_whatsapp_link
-from app.services.settings import get_raw_settings
 from app.services.templates import TEMPLATE_CATEGORIES, get_template_by_id, render_template
 
 CATEGORY_LABELS = {
@@ -22,20 +20,20 @@ CATEGORY_LABELS = {
     "aviso": "Aviso Avulso",
 }
 
-EVOLUTION_BATCH_DELAY_MIN_SECONDS = 8.0
-EVOLUTION_BATCH_DELAY_MAX_SECONDS = 15.0
+EVOLUTION_BATCH_DELAY_MIN_SECONDS = 20
+EVOLUTION_BATCH_DELAY_MAX_SECONDS = 60
+EVOLUTION_BLOCK_SIZE = 20
+EVOLUTION_BLOCK_PAUSE_SECONDS = 300
 
 
 async def apply_evolution_batch_delay(
     provider: Any,
     attempted_count: int,
     *,
-    block_size: int = 0,
-    block_pause_min: float = 0.0,
-    block_pause_max: float = 0.0,
     cancel_event: asyncio.Event | None = None,
+    on_tick: Callable[[int], None] | None = None,
 ) -> float:
-    """Wait a randomized 8-15s interval (or extended block pause) between Evolution API messages."""
+    """Wait 20-60s between Evolution API messages, or 300s every 20 messages, with 1s countdown ticks."""
     if attempted_count <= 0:
         return 0.0
     if getattr(provider, "channel", "") != "evolution_api":
@@ -43,21 +41,28 @@ async def apply_evolution_batch_delay(
     if getattr(provider, "_client_factory", None) is not None:
         return 0.0
 
-    if block_size > 0 and attempted_count % block_size == 0 and block_pause_max > 0:
-        low = max(0.0, float(block_pause_min))
-        high = max(low, float(block_pause_max))
-        delay = random.uniform(low, high)
+    if attempted_count % EVOLUTION_BLOCK_SIZE == 0:
+        delay_seconds = EVOLUTION_BLOCK_PAUSE_SECONDS
     else:
-        delay = random.uniform(EVOLUTION_BATCH_DELAY_MIN_SECONDS, EVOLUTION_BATCH_DELAY_MAX_SECONDS)
+        delay_seconds = random.randint(EVOLUTION_BATCH_DELAY_MIN_SECONDS, EVOLUTION_BATCH_DELAY_MAX_SECONDS)
 
-    if cancel_event is not None:
-        try:
-            await asyncio.wait_for(cancel_event.wait(), timeout=delay)
-        except asyncio.TimeoutError:
-            pass
-    else:
-        await asyncio.sleep(delay)
-    return delay
+    for remaining in range(delay_seconds, 0, -1):
+        if cancel_event is not None and cancel_event.is_set():
+            break
+        if on_tick is not None:
+            on_tick(remaining)
+        if cancel_event is not None:
+            try:
+                await asyncio.wait_for(cancel_event.wait(), timeout=1.0)
+                break
+            except asyncio.TimeoutError:
+                pass
+        else:
+            await asyncio.sleep(1.0)
+
+    if on_tick is not None:
+        on_tick(0)
+    return float(delay_seconds)
 
 
 def utc_now_iso() -> str:
@@ -271,7 +276,6 @@ def _prepare_adhoc_context(db: sqlite3.Connection, payload: dict[str, Any] | Non
     if not targets:
         raise AppError("Nenhum cliente ativo selecionado para o envio.", 400)
 
-    cfg = get_raw_settings(db)
     return {
         "raw_body": raw_body,
         "category": category,
@@ -280,9 +284,6 @@ def _prepare_adhoc_context(db: sqlite3.Connection, payload: dict[str, Any] | Non
         "comp_key": comp_key,
         "comp_display": str(data.get("competence") or comp_display_default).strip(),
         "vencimento": str(data.get("vencimento") or "").strip(),
-        "block_size": int(cfg.get("adhoc_batch_size", 20)),
-        "block_pause_min": float(cfg.get("adhoc_block_pause_min_seconds", 120)),
-        "block_pause_max": float(cfg.get("adhoc_block_pause_max_seconds", 180)),
     }
 
 
@@ -312,13 +313,7 @@ async def send_adhoc(
     logs: list[dict[str, Any]] = []
 
     for idx, client in enumerate(ctx["targets"]):
-        await apply_evolution_batch_delay(
-            active_provider,
-            idx,
-            block_size=ctx["block_size"],
-            block_pause_min=ctx["block_pause_min"],
-            block_pause_max=ctx["block_pause_max"],
-        )
+        await apply_evolution_batch_delay(active_provider, idx)
         text = _render_adhoc_text(ctx, client)
         ok, entry = await dispatch_single_message(
             db,
@@ -354,9 +349,7 @@ class AdHocJobManager:
             "processed": 0,
             "sent": 0,
             "failed": 0,
-            "block_size": 20,
-            "current_block": 0,
-            "total_blocks": 0,
+            "delay_remaining_seconds": 0,
             "cancel_requested": False,
             "error": "",
             "logs": [],
@@ -381,8 +374,6 @@ class AdHocJobManager:
         active_provider = provider or LocalWhatsappProvider()
         ctx = _prepare_adhoc_context(db, payload)
         total = len(ctx["targets"])
-        block_size = max(1, ctx["block_size"])
-        total_blocks = math.ceil(total / block_size)
 
         self._cancel_event = asyncio.Event()
         self._state = {
@@ -393,9 +384,7 @@ class AdHocJobManager:
             "processed": 0,
             "sent": 0,
             "failed": 0,
-            "block_size": block_size,
-            "current_block": 1,
-            "total_blocks": total_blocks,
+            "delay_remaining_seconds": 0,
             "cancel_requested": False,
             "error": "",
             "logs": [],
@@ -413,7 +402,6 @@ class AdHocJobManager:
     ) -> None:
         cancel_event = self._cancel_event
         assert cancel_event is not None
-        block_size = max(1, ctx["block_size"])
 
         try:
             for idx, client in enumerate(ctx["targets"]):
@@ -421,20 +409,18 @@ class AdHocJobManager:
                     break
 
                 if idx > 0:
-                    is_block_boundary = idx % block_size == 0 and ctx["block_pause_max"] > 0
+                    is_block_boundary = idx % EVOLUTION_BLOCK_SIZE == 0
                     self._state["phase"] = "pausing_between_blocks" if is_block_boundary else "waiting_next_message"
                     await apply_evolution_batch_delay(
                         provider,
                         idx,
-                        block_size=ctx["block_size"],
-                        block_pause_min=ctx["block_pause_min"],
-                        block_pause_max=ctx["block_pause_max"],
                         cancel_event=cancel_event,
+                        on_tick=lambda rem: self._state.__setitem__("delay_remaining_seconds", rem),
                     )
                     if cancel_event.is_set():
                         break
 
-                self._state["current_block"] = (idx // block_size) + 1
+                self._state["delay_remaining_seconds"] = 0
                 self._state["phase"] = "sending"
                 text = _render_adhoc_text(ctx, client)
                 ok, entry = await dispatch_single_message(
@@ -457,10 +443,12 @@ class AdHocJobManager:
 
             self._state["status"] = "cancelled" if cancel_event.is_set() else "completed"
             self._state["phase"] = "done"
+            self._state["delay_remaining_seconds"] = 0
             self._state["finished_at"] = utc_now_iso()
         except Exception as exc:
             self._state["status"] = "failed"
             self._state["phase"] = "done"
+            self._state["delay_remaining_seconds"] = 0
             self._state["error"] = str(exc)
             self._state["finished_at"] = utc_now_iso()
 

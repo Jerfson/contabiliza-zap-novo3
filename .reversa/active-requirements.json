@@ -1,9 +1,9 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/017-lote-avulso-fila-antiban",
-  "feature-id": "017",
-  "short-name": "lote-avulso-fila-antiban",
-  "started-at": "2026-12-10T07:47:00-03:00",
+  "feature-dir": "_reversa_forward/018-cadencia-lote-20-60s-pausa-5m",
+  "feature-id": "018",
+  "short-name": "cadencia-lote-20-60s-pausa-5m",
+  "started-at": "2026-12-10T10:35:00-03:00",
   "current-stage": "requirements",
   "stages-completed": [],
   "paused-features": []

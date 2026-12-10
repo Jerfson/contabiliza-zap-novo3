@@ -508,10 +508,6 @@ async function loadSettings() {
     webhookInput.value = `${window.location.origin}/api/webhooks/evolution`;
   }
   document.getElementById('cfg-test-result').textContent = '';
-
-  document.getElementById('cfg-adhoc-batch-size').value = cfg.adhoc_batch_size ?? 20;
-  document.getElementById('cfg-adhoc-pause-min').value = cfg.adhoc_block_pause_min_seconds ?? 120;
-  document.getElementById('cfg-adhoc-pause-max').value = cfg.adhoc_block_pause_max_seconds ?? 180;
 }
 
 document.getElementById('settings-form').addEventListener('submit', async (e) => {
@@ -525,10 +521,7 @@ document.getElementById('settings-form').addEventListener('submit', async (e) =>
         evolution_url: document.getElementById('cfg-evo-url').value,
         evolution_instance: document.getElementById('cfg-evo-instance').value,
         evolution_api_key: document.getElementById('cfg-evo-key').value,
-        evolution_webhook_secret: document.getElementById('cfg-webhook-secret').value,
-        adhoc_batch_size: Number(document.getElementById('cfg-adhoc-batch-size').value || 20),
-        adhoc_block_pause_min_seconds: Number(document.getElementById('cfg-adhoc-pause-min').value ?? 120),
-        adhoc_block_pause_max_seconds: Number(document.getElementById('cfg-adhoc-pause-max').value ?? 180)
+        evolution_webhook_secret: document.getElementById('cfg-webhook-secret').value
       })
     });
     showToast('Configurações salvas!');
@@ -548,10 +541,7 @@ document.getElementById('btn-test-evolution').addEventListener('click', async ()
         evolution_url: document.getElementById('cfg-evo-url').value,
         evolution_instance: document.getElementById('cfg-evo-instance').value,
         evolution_api_key: document.getElementById('cfg-evo-key').value,
-        evolution_webhook_secret: document.getElementById('cfg-webhook-secret').value,
-        adhoc_batch_size: Number(document.getElementById('cfg-adhoc-batch-size').value || 20),
-        adhoc_block_pause_min_seconds: Number(document.getElementById('cfg-adhoc-pause-min').value ?? 120),
-        adhoc_block_pause_max_seconds: Number(document.getElementById('cfg-adhoc-pause-max').value ?? 180)
+        evolution_webhook_secret: document.getElementById('cfg-webhook-secret').value
       })
     });
     out.textContent = res.message;
@@ -1108,10 +1098,15 @@ function renderAdHocJobState(job, notifyCompletion = false) {
   const pct = total > 0 ? Math.round((processed / total) * 100) : 0;
   if (barEl) barEl.value = pct;
 
+  const remaining = Number(job.delay_remaining_seconds || 0);
   const phaseLabels = {
-    sending: `Enviando bloco ${job.current_block || 1}/${job.total_blocks || 1}...`,
-    waiting_next_message: 'Aguardando intervalo anti-banimento (8–15s)...',
-    pausing_between_blocks: 'Pausa estendida entre blocos...',
+    sending: 'Enviando avisos...',
+    waiting_next_message: remaining > 0
+      ? `Aguardando intervalo anti-banimento: ${remaining}s...`
+      : 'Aguardando intervalo anti-banimento (20–60s)...',
+    pausing_between_blocks: remaining > 0
+      ? `Pausa de 5 min entre blocos: ${remaining}s...`
+      : 'Pausa de 5 min entre blocos...',
     done: job.status === 'cancelled' ? 'Lote cancelado' : job.status === 'failed' ? 'Falha no lote' : 'Lote concluído'
   };
   if (textEl) textEl.textContent = `${processed} de ${total} processados (${job.sent || 0} enviados, ${job.failed || 0} falhas)`;

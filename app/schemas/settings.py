@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from pydantic import BaseModel
 
 
@@ -16,9 +14,6 @@ class SettingsUpdate(BaseModel):
     evolution_webhook_secret: str | None = None
     cert_auto_enabled: bool | None = None
     cert_auto_milestones: list[int] | str | None = None
-    adhoc_batch_size: Any = None
-    adhoc_block_pause_min_seconds: Any = None
-    adhoc_block_pause_max_seconds: Any = None
 
 
 class EvolutionTestRequest(BaseModel):

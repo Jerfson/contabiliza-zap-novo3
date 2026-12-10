@@ -12,33 +12,6 @@ from app.services.crypto import decrypt_secret, encrypt_secret, is_encrypted
 ALLOWED_MODES = ("local", "evolution")
 ALLOWED_EVOLUTION_RUNTIME_MODES = ("local", "external")
 DEFAULT_CERT_MILESTONES = [30, 15, 7, 0]
-DEFAULT_ADHOC_BATCH_SIZE = 20
-DEFAULT_ADHOC_BLOCK_PAUSE_MIN_SECONDS = 120
-DEFAULT_ADHOC_BLOCK_PAUSE_MAX_SECONDS = 180
-
-
-def _parse_int_setting(
-    raw_value: Any,
-    *,
-    default: int,
-    min_value: int,
-    max_value: int,
-    error_message: str | None = None,
-) -> int:
-    """Parse an integer setting within [min_value, max_value], falling back or raising AppError."""
-    if raw_value is None or raw_value == "":
-        return default
-    try:
-        parsed = int(raw_value)
-    except (TypeError, ValueError) as exc:
-        if error_message:
-            raise AppError(error_message, 400) from exc
-        return default
-    if parsed < min_value or parsed > max_value:
-        if error_message:
-            raise AppError(error_message, 400)
-        return default
-    return parsed
 
 
 def _utc_now_iso() -> str:
@@ -101,24 +74,6 @@ def get_raw_settings(db: sqlite3.Connection) -> dict[str, Any]:
             if settings_map.get("cert_auto_milestones")
             else list(DEFAULT_CERT_MILESTONES)
         ),
-        "adhoc_batch_size": _parse_int_setting(
-            settings_map.get("adhoc_batch_size"),
-            default=DEFAULT_ADHOC_BATCH_SIZE,
-            min_value=1,
-            max_value=500,
-        ),
-        "adhoc_block_pause_min_seconds": _parse_int_setting(
-            settings_map.get("adhoc_block_pause_min_seconds"),
-            default=DEFAULT_ADHOC_BLOCK_PAUSE_MIN_SECONDS,
-            min_value=0,
-            max_value=3600,
-        ),
-        "adhoc_block_pause_max_seconds": _parse_int_setting(
-            settings_map.get("adhoc_block_pause_max_seconds"),
-            default=DEFAULT_ADHOC_BLOCK_PAUSE_MAX_SECONDS,
-            min_value=0,
-            max_value=3600,
-        ),
     }
 
 
@@ -136,9 +91,6 @@ def get_public_settings(db: sqlite3.Connection) -> dict[str, Any]:
         "evolution_webhook_secret_masked": "••••••••" if raw["evolution_webhook_secret"] else "",
         "cert_auto_enabled": raw["cert_auto_enabled"],
         "cert_auto_milestones": raw["cert_auto_milestones"],
-        "adhoc_batch_size": raw["adhoc_batch_size"],
-        "adhoc_block_pause_min_seconds": raw["adhoc_block_pause_min_seconds"],
-        "adhoc_block_pause_max_seconds": raw["adhoc_block_pause_max_seconds"],
     }
 
 
@@ -184,41 +136,6 @@ def update_settings(db: sqlite3.Connection, payload: dict[str, Any] | None = Non
         if data.get("cert_auto_milestones") is not None
         else current["cert_auto_milestones"]
     )
-    adhoc_batch_size = (
-        _parse_int_setting(
-            data["adhoc_batch_size"],
-            default=current["adhoc_batch_size"],
-            min_value=1,
-            max_value=500,
-            error_message="Tamanho do bloco avulso inválido. Informe um inteiro entre 1 e 500.",
-        )
-        if data.get("adhoc_batch_size") is not None
-        else current["adhoc_batch_size"]
-    )
-    adhoc_block_pause_min = (
-        _parse_int_setting(
-            data["adhoc_block_pause_min_seconds"],
-            default=current["adhoc_block_pause_min_seconds"],
-            min_value=0,
-            max_value=3600,
-            error_message="Pausa mínima entre blocos inválida. Informe um inteiro entre 0 e 3600 segundos.",
-        )
-        if data.get("adhoc_block_pause_min_seconds") is not None
-        else current["adhoc_block_pause_min_seconds"]
-    )
-    adhoc_block_pause_max = (
-        _parse_int_setting(
-            data["adhoc_block_pause_max_seconds"],
-            default=current["adhoc_block_pause_max_seconds"],
-            min_value=0,
-            max_value=3600,
-            error_message="Pausa máxima entre blocos inválida. Informe um inteiro entre 0 e 3600 segundos.",
-        )
-        if data.get("adhoc_block_pause_max_seconds") is not None
-        else current["adhoc_block_pause_max_seconds"]
-    )
-    if adhoc_block_pause_min > adhoc_block_pause_max:
-        raise AppError("A pausa mínima entre blocos não pode ser maior que a pausa máxima.", 400)
 
     now = _utc_now_iso()
     entries = [
@@ -230,9 +147,6 @@ def update_settings(db: sqlite3.Connection, payload: dict[str, Any] | None = Non
         ("evolution_webhook_secret", encrypt_secret(evolution_webhook_secret), now),
         ("cert_auto_enabled", "true" if cert_auto_enabled else "false", now),
         ("cert_auto_milestones", ",".join(str(m) for m in cert_auto_milestones), now),
-        ("adhoc_batch_size", str(adhoc_batch_size), now),
-        ("adhoc_block_pause_min_seconds", str(adhoc_block_pause_min), now),
-        ("adhoc_block_pause_max_seconds", str(adhoc_block_pause_max), now),
     ]
 
     db.executemany(
