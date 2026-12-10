@@ -40,8 +40,10 @@ def list_rules(db: sqlite3.Connection) -> list[dict[str, Any]]:
     return [{**dict(r), "active": bool(r["active"])} for r in rows]
 
 
-def create_rule(db: sqlite3.Connection, payload: dict[str, Any]) -> dict[str, Any]:
-    """Create a new automatic reminder rule."""
+def _validate_rule_payload(
+    db: sqlite3.Connection, payload: dict[str, Any] | None
+) -> tuple[str, int, str, int, str, str]:
+    """Validate and normalize rule fields for create and update."""
     data = payload or {}
     name = str(data.get("name") or "").strip()
     if not name:
@@ -69,7 +71,27 @@ def create_rule(db: sqlite3.Connection, payload: dict[str, Any]) -> dict[str, An
     target_tag = str(data.get("target_tag") or "").strip().lower()
     raw_cat = data.get("category")
     category = raw_cat if raw_cat in TEMPLATE_CATEGORIES else template["category"]
+    return name, template_id, category, day_of_month, send_time, target_tag
 
+
+def _get_rule_with_template(db: sqlite3.Connection, rule_id: int) -> dict[str, Any]:
+    """Fetch a single rule joined with its template title."""
+    row = db.execute(
+        """
+        SELECT r.*, t.title AS template_title
+        FROM reminder_rules r
+        JOIN templates t ON t.id = r.template_id
+        WHERE r.id = ?
+        """,
+        (int(rule_id),),
+    ).fetchone()
+    assert row is not None
+    return {**dict(row), "active": bool(row["active"])}
+
+
+def create_rule(db: sqlite3.Connection, payload: dict[str, Any]) -> dict[str, Any]:
+    """Create a new automatic reminder rule."""
+    name, template_id, category, day_of_month, send_time, target_tag = _validate_rule_payload(db, payload)
     now = _utc_now_iso()
     cur = db.execute(
         """
@@ -79,17 +101,27 @@ def create_rule(db: sqlite3.Connection, payload: dict[str, Any]) -> dict[str, An
         (name, template_id, category, day_of_month, send_time, target_tag, 1, now),
     )
     db.commit()
-    row = db.execute(
+    assert cur.lastrowid is not None
+    return _get_rule_with_template(db, cur.lastrowid)
+
+
+def update_rule(db: sqlite3.Connection, rule_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+    """Update an existing automatic reminder rule."""
+    existing = db.execute("SELECT id FROM reminder_rules WHERE id = ?", (int(rule_id),)).fetchone()
+    if not existing:
+        raise AppError("Regra não encontrada.", 404)
+
+    name, template_id, category, day_of_month, send_time, target_tag = _validate_rule_payload(db, payload)
+    db.execute(
         """
-        SELECT r.*, t.title AS template_title
-        FROM reminder_rules r
-        JOIN templates t ON t.id = r.template_id
-        WHERE r.id = ?
+        UPDATE reminder_rules
+        SET name = ?, template_id = ?, category = ?, day_of_month = ?, send_time = ?, target_tag = ?
+        WHERE id = ?
         """,
-        (cur.lastrowid,),
-    ).fetchone()
-    assert row is not None
-    return {**dict(row), "active": bool(row["active"])}
+        (name, template_id, category, day_of_month, send_time, target_tag, int(rule_id)),
+    )
+    db.commit()
+    return _get_rule_with_template(db, int(rule_id))
 
 
 def toggle_rule(db: sqlite3.Connection, rule_id: int, active: bool | None = None) -> dict[str, Any]:

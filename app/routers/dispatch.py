@@ -18,6 +18,7 @@ from app.schemas.dispatch import (
     RetryFailedRequest,
     RuleCreate,
     RuleToggleRequest,
+    RuleUpdate,
     RunCertAlertsRequest,
     RunRulesRequest,
 )
@@ -34,7 +35,7 @@ from app.services.dispatcher import (
     retry_failed_logs,
     send_adhoc,
 )
-from app.services.rules import create_rule, delete_rule, list_rules, toggle_rule
+from app.services.rules import create_rule, delete_rule, list_rules, toggle_rule, update_rule
 
 router = APIRouter(
     prefix="/api",
@@ -62,6 +63,15 @@ def post_rule(
     db: sqlite3.Connection = Depends(get_db),
 ) -> dict[str, Any]:
     return create_rule(db, body.model_dump())
+
+
+@router.put("/rules/{rule_id}")
+def put_rule(
+    rule_id: int,
+    body: RuleUpdate,
+    db: sqlite3.Connection = Depends(get_db),
+) -> dict[str, Any]:
+    return update_rule(db, rule_id, body.model_dump())
 
 
 @router.patch("/rules/{rule_id}/toggle")

@@ -194,8 +194,9 @@
 
         <div class="split-grid">
           <div class="card">
-            <h2>Nova Regra Recorrente</h2>
+            <h2 id="rule-form-title">Nova Regra Recorrente</h2>
             <form id="rule-form" class="form-stack">
+              <input type="hidden" id="rule-id" />
               <label>Nome da regra
                 <input type="text" id="rule-name" required placeholder="Ex: Extrato Maquininha dia 05" />
               </label>
@@ -211,7 +212,10 @@
               <label>Tag alvo (deixe vazio para todos os ativos)
                 <input type="text" id="rule-tag" placeholder="Ex: maquininha" />
               </label>
-              <button type="submit" class="btn btn-primary">Criar Regra</button>
+              <div class="inline-actions">
+                <button type="submit" id="rule-submit-btn" class="btn btn-primary">Criar Regra</button>
+                <button type="button" id="rule-cancel-edit" class="btn btn-ghost hidden">Cancelar edição</button>
+              </div>
             </form>
           </div>
 

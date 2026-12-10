@@ -16,6 +16,10 @@ class RuleCreate(BaseModel):
     category: str | None = None
 
 
+class RuleUpdate(RuleCreate):
+    pass
+
+
 class RuleToggleRequest(BaseModel):
     active: bool | None = None
 

@@ -255,6 +255,7 @@ async function loadRules() {
             <td>${r.target_tag ? `<span class="badge">${esc(r.target_tag)}</span>` : 'Todos ativos'}</td>
             <td><span class="badge ${r.active ? 'badge-green' : 'badge-red'}">${r.active ? 'Ativa' : 'Pausada'}</span></td>
             <td class="inline-actions">
+              <button class="btn btn-ghost btn-sm" data-edit-rule="${r.id}">Editar</button>
               <button class="btn btn-ghost btn-sm" data-toggle-rule="${r.id}">${r.active ? 'Pausar' : 'Ativar'}</button>
               <button class="btn btn-danger btn-sm" data-del-rule="${r.id}">Excluir</button>
             </td>
@@ -1020,21 +1021,55 @@ document.getElementById('templates-list').addEventListener('click', async (e) =>
 });
 
 // Automações
+function resetRuleForm() {
+  document.getElementById('rule-form-title').textContent = 'Nova Regra Recorrente';
+  document.getElementById('rule-id').value = '';
+  document.getElementById('rule-form').reset();
+  document.getElementById('rule-submit-btn').textContent = 'Criar Regra';
+  document.getElementById('rule-cancel-edit').classList.add('hidden');
+}
+
+function startEditRule(rule) {
+  if (!rule) return;
+  document.getElementById('rule-form-title').textContent = 'Editar Regra Recorrente';
+  document.getElementById('rule-id').value = String(rule.id);
+  document.getElementById('rule-name').value = rule.name || '';
+  document.getElementById('rule-template').value = String(rule.template_id);
+  document.getElementById('rule-day').value = String(rule.day_of_month);
+  document.getElementById('rule-time').value = rule.send_time || '00:00';
+  document.getElementById('rule-tag').value = rule.target_tag || '';
+  document.getElementById('rule-submit-btn').textContent = 'Salvar Alterações';
+  document.getElementById('rule-cancel-edit').classList.remove('hidden');
+  document.getElementById('rule-name').focus();
+}
+
+document.getElementById('rule-cancel-edit').addEventListener('click', resetRuleForm);
+
 document.getElementById('rule-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const ruleId = document.getElementById('rule-id').value;
+  const payload = {
+    name: document.getElementById('rule-name').value,
+    template_id: Number(document.getElementById('rule-template').value),
+    day_of_month: Number(document.getElementById('rule-day').value),
+    send_time: document.getElementById('rule-time').value || '00:00',
+    target_tag: document.getElementById('rule-tag').value
+  };
   try {
-    await api('/api/rules', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: document.getElementById('rule-name').value,
-        template_id: Number(document.getElementById('rule-template').value),
-        day_of_month: Number(document.getElementById('rule-day').value),
-        send_time: document.getElementById('rule-time').value || '00:00',
-        target_tag: document.getElementById('rule-tag').value
-      })
-    });
-    e.target.reset();
-    showToast('Regra automática criada!');
+    if (ruleId) {
+      await api(`/api/rules/${ruleId}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+      showToast('Regra automática atualizada!');
+    } else {
+      await api('/api/rules', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      showToast('Regra automática criada!');
+    }
+    resetRuleForm();
     loadRules();
   } catch (err) {
     showToast(err.message, true);
@@ -1042,14 +1077,22 @@ document.getElementById('rule-form').addEventListener('submit', async (e) => {
 });
 
 document.getElementById('rules-list').addEventListener('click', async (e) => {
+  const editId = e.target.dataset.editRule;
   const toggleId = e.target.dataset.toggleRule;
   const delId = e.target.dataset.delRule;
+  if (editId) {
+    const rule = state.rules.find((r) => r.id === Number(editId));
+    startEditRule(rule);
+  }
   if (toggleId) {
     await api(`/api/rules/${toggleId}/toggle`, { method: 'PATCH', body: '{}' });
     loadRules();
   }
   if (delId) {
     await api(`/api/rules/${delId}`, { method: 'DELETE' });
+    if (document.getElementById('rule-id').value === String(delId)) {
+      resetRuleForm();
+    }
     showToast('Regra removida.');
     loadRules();
   }

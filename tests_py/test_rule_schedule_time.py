@@ -109,3 +109,58 @@ def test_scheduler_respects_send_time_and_manual_bypasses_it():
         json={"day_of_month": 27, "competence": "2026-11", "respect_time": False},
     ).json()
     assert manual_forced["sent"] == 1
+
+
+def test_update_rule_endpoint():
+    _db, client_api = _setup_app()
+    templates = client_api.get("/api/templates").json()
+    tpl1, tpl2 = templates[0], templates[1]
+
+    created = client_api.post(
+        "/api/rules",
+        json={
+            "name": "Regra Original",
+            "template_id": tpl1["id"],
+            "day_of_month": 5,
+            "send_time": "09:00",
+            "target_tag": "maquininha",
+        },
+    ).json()
+
+    # Pause rule first to ensure update preserves active flag
+    client_api.patch(f"/api/rules/{created['id']}/toggle", json={"active": False})
+
+    updated_res = client_api.put(
+        f"/api/rules/{created['id']}",
+        json={
+            "name": "Regra Editada",
+            "template_id": tpl2["id"],
+            "day_of_month": 15,
+            "send_time": "14:30",
+            "target_tag": "VIP",
+        },
+    )
+    assert updated_res.status_code == 200
+    updated = updated_res.json()
+    assert updated["id"] == created["id"]
+    assert updated["name"] == "Regra Editada"
+    assert updated["template_id"] == tpl2["id"]
+    assert updated["template_title"] == tpl2["title"]
+    assert updated["day_of_month"] == 15
+    assert updated["send_time"] == "14:30"
+    assert updated["target_tag"] == "vip"
+    assert updated["active"] is False
+
+    # Invalid day -> 400
+    bad_res = client_api.put(
+        f"/api/rules/{created['id']}",
+        json={"name": "Regra Editada", "template_id": tpl2["id"], "day_of_month": 31, "send_time": "14:30"},
+    )
+    assert bad_res.status_code == 400
+
+    # Nonexistent rule -> 404
+    missing_res = client_api.put(
+        "/api/rules/9999",
+        json={"name": "Inexistente", "template_id": tpl2["id"], "day_of_month": 10, "send_time": "10:00"},
+    )
+    assert missing_res.status_code == 404
