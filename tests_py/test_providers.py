@@ -38,6 +38,25 @@ def test_evolution_provider_mock():
     assert send["channel"] == "evolution_api"
 
 
+def test_evolution_provider_formats_nonexistent_whatsapp_error():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            json={"message": [{"jid": "989984714199@s.whatsapp.net", "exists": False, "number": "989984714199"}]},
+        )
+
+    evo = EvolutionWhatsappProvider(
+        base_url="https://evo.example.com",
+        instance="contabil",
+        api_key="secret",
+        client_factory=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+    res = asyncio.run(evo.send(client={"whatsapp": "989984714199"}, message="Olá"))
+    assert res["ok"] is False
+    assert "não possui WhatsApp" in res["error"]
+    assert "989984714199" in res["error"]
+
+
 def test_settings_secret_masking_and_preservation():
     clear_rate_limit_for_tests()
     db = open_database(":memory:")

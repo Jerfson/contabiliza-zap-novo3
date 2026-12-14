@@ -20,10 +20,19 @@ def normalize_whatsapp(raw: Any, *, allow_empty: bool = False) -> str | None:
     digits = re.sub(r"\D", "", str(raw or ""))
     if allow_empty and not digits:
         return None
+    if digits.startswith("0") and len(digits) in (11, 12):
+        digits = digits[1:]
     if len(digits) < 10 or len(digits) > 15:
         raise AppError("Informe um WhatsApp válido com DDD (10 a 15 dígitos).", 400)
     if len(digits) in (10, 11):
         return f"55{digits}"
+    if digits.startswith("55") and len(digits) not in (12, 13):
+        raise AppError("WhatsApp com DDI 55 deve ter 12 ou 13 dígitos (55 + DDD + número).", 400)
+    if len(digits) == 12 and not digits.startswith("55"):
+        raise AppError(
+            "WhatsApp com 12 dígitos sem DDI 55 é inválido. Informe DDD + número (10 ou 11 dígitos) ou 55 + DDD + número.",
+            400,
+        )
     return digits
 
 

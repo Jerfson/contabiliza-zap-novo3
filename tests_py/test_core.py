@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.db import open_database
+from app.core.errors import AppError
 from app.main import create_app
 from app.services.auth import clear_rate_limit_for_tests
 from app.services.clients import normalize_whatsapp
@@ -26,6 +28,13 @@ def _authed_client():
 def test_normalize_whatsapp_and_render_template():
     assert normalize_whatsapp("(11) 99999-0001") == "5511999990001"
     assert normalize_whatsapp("5511988887777") == "5511988887777"
+    assert normalize_whatsapp("098984714199") == "5598984714199"
+
+    with pytest.raises(AppError):
+        normalize_whatsapp("989984714199")
+
+    with pytest.raises(AppError):
+        normalize_whatsapp("55989984714199")
 
     rendered = render_template(
         "Olá {{nome}} da {{empresa}} ({{desconhecida}})",

@@ -20,8 +20,8 @@ CATEGORY_LABELS = {
     "aviso": "Aviso Avulso",
 }
 
-EVOLUTION_BATCH_DELAY_MIN_SECONDS = 20
-EVOLUTION_BATCH_DELAY_MAX_SECONDS = 60
+EVOLUTION_BATCH_DELAY_MIN_SECONDS = 10
+EVOLUTION_BATCH_DELAY_MAX_SECONDS = 25
 EVOLUTION_BLOCK_SIZE = 20
 EVOLUTION_BLOCK_PAUSE_SECONDS = 300
 
@@ -33,7 +33,7 @@ async def apply_evolution_batch_delay(
     cancel_event: asyncio.Event | None = None,
     on_tick: Callable[[int], None] | None = None,
 ) -> float:
-    """Wait 20-60s between Evolution API messages, or 300s every 20 messages, with 1s countdown ticks."""
+    """Wait 10-25s between Evolution API messages, or 300s every 20 messages, with 1s countdown ticks."""
     if attempted_count <= 0:
         return 0.0
     if getattr(provider, "channel", "") != "evolution_api":

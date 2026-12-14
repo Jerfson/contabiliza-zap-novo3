@@ -28,7 +28,7 @@ def test_apply_evolution_batch_delay_rules_and_block_pause(monkeypatch):
     assert slept == []
 
     delay = asyncio.run(apply_evolution_batch_delay(evo, 1, on_tick=ticks.append))
-    assert 20.0 <= delay <= 60.0
+    assert 10.0 <= delay <= 25.0
     assert len(slept) == int(delay)
     assert all(s == 1.0 for s in slept)
     assert ticks[0] == int(delay)
@@ -44,7 +44,7 @@ def test_apply_evolution_batch_delay_rules_and_block_pause(monkeypatch):
 
     slept.clear()
     next_delay = asyncio.run(apply_evolution_batch_delay(evo, 21))
-    assert 20.0 <= next_delay <= 60.0
+    assert 10.0 <= next_delay <= 25.0
     assert len(slept) == int(next_delay)
 
 
@@ -78,7 +78,7 @@ def test_batch_delay_applied_in_rules_and_adhoc_for_evolution(monkeypatch):
         )
     )
     assert res_rules["sent"] == 3
-    assert 40 <= len(slept) <= 120
+    assert 20 <= len(slept) <= 50
 
     slept.clear()
     res_adhoc = asyncio.run(
@@ -89,7 +89,7 @@ def test_batch_delay_applied_in_rules_and_adhoc_for_evolution(monkeypatch):
         )
     )
     assert res_adhoc["sent"] == 3
-    assert 40 <= len(slept) <= 120
+    assert 20 <= len(slept) <= 50
 
 
 def test_batch_delay_applied_in_cert_alerts_and_retries_for_evolution(monkeypatch):
@@ -120,12 +120,12 @@ def test_batch_delay_applied_in_cert_alerts_and_retries_for_evolution(monkeypatc
         send_certificate_renewal_reminder(db, provider=evo, client_ids=[c1["id"], c2["id"]], days=30)
     )
     assert res_manual_cert["sent"] == 2
-    assert 20 <= len(slept) <= 60
+    assert 10 <= len(slept) <= 25
 
     slept.clear()
     res_auto_cert = asyncio.run(process_certificate_alerts(db, provider=evo, force=True))
     assert res_auto_cert["sent"] == 2
-    assert 20 <= len(slept) <= 60
+    assert 10 <= len(slept) <= 25
 
     for client in (c1, c2):
         db.execute(
@@ -140,7 +140,7 @@ def test_batch_delay_applied_in_cert_alerts_and_retries_for_evolution(monkeypatc
     slept.clear()
     res_retry = asyncio.run(retry_failed_logs(db, provider=evo))
     assert res_retry["sent"] == 2
-    assert 20 <= len(slept) <= 60
+    assert 10 <= len(slept) <= 25
 
     for client in (c1, c2):
         db.execute(
@@ -155,7 +155,7 @@ def test_batch_delay_applied_in_cert_alerts_and_retries_for_evolution(monkeypatc
     slept.clear()
     res_auto_retry = asyncio.run(process_failed_retries(db, provider=evo))
     assert res_auto_retry["sent"] == 2
-    assert 20 <= len(slept) <= 60
+    assert 10 <= len(slept) <= 25
 
 
 def test_adhoc_job_manager_countdown_and_cancel(monkeypatch):

@@ -17,3 +17,4 @@
 | `empacotamento-desktop` | 8 | `BUG-20261203-PP8M` | Instalador invoca .venv\Scripts\pip.exe bloqueado pelo Device Guard em vez de python.exe -m pip | resolved (DONE) | `_reversa_sdd/addenda/bug-BUG-20261203-PP8M-v001.md#instalacao-de-dependencias-no-venv` |
 
 | `empacotamento-desktop` | 9 | `BUG-20261203-KL09` | Gerador de licença falha quando secrets/private_license_key.pem não existe e keygen não cria a pasta secrets | resolved (DONE) | `_reversa_sdd/addenda/bug-BUG-20261203-KL09-v001.md#comportamento-esperado` |
+| `clientes` | 11 | `BUG-20261213-WP12` | normalize_whatsapp aceita numero brasileiro de 12 digitos sem DDI 55 e Evolution API exibe JSON bruto quando exists=False | resolved (DONE) | `_reversa_sdd/sdd/client-management.md#ec-01-whatsapp-em-formato-variado` |

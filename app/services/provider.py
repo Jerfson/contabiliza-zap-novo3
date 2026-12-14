@@ -14,6 +14,17 @@ from app.core.errors import AppError
 from app.services.settings import get_raw_settings
 
 
+def _format_evolution_error_item(item: Any) -> str:
+    if isinstance(item, dict) and item.get("exists") is False:
+        number = str(item.get("number") or item.get("jid") or "").split("@")[0]
+        return (
+            f"Número {number} não possui WhatsApp ativo (verifique o DDI 55, DDD e dígitos)."
+            if number
+            else "Número não possui WhatsApp ativo (verifique o DDI 55, DDD e dígitos)."
+        )
+    return str(item)
+
+
 def build_whatsapp_link(whatsapp: str, message: str) -> str:
     """Build a direct wa.me link with URL-encoded message."""
     digits = re.sub(r"\D", "", str(whatsapp or ""))
@@ -313,7 +324,9 @@ class EvolutionWhatsappProvider:
                 if not raw_msg and isinstance(err_data.get("response"), dict):
                     raw_msg = err_data["response"].get("message")
                 if isinstance(raw_msg, list):
-                    detail = "; ".join(str(item) for item in raw_msg)
+                    detail = "; ".join(_format_evolution_error_item(item) for item in raw_msg)
+                elif isinstance(raw_msg, dict):
+                    detail = _format_evolution_error_item(raw_msg)
                 elif raw_msg:
                     detail = str(raw_msg)
                 else:
